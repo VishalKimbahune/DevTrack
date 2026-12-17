@@ -10,8 +10,9 @@ export default {
         primary: {
           DEFAULT: '#355C4A',
           hover: '#2B4B3C',
-          soft: '#EAF0EC',
+          soft: '#E8F0EA',
         },
+        accent: '#D9A441',
         ink: {
           DEFAULT: '#242A27',
           secondary: '#788078',
