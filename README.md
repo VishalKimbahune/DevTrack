@@ -4,138 +4,162 @@ DevTrack is a full-stack MERN platform for engineering organizations to manage p
 
 ---
 
-## Implemented Features (Phases 1, 2 & 3)
+## Project Overview & Objectives
 
-- **Role-Based Access Control (`MANAGER` / `EMPLOYEE`)**: Backend middleware (`authenticate`, `requireManager`) and object-level checks across every endpoint, paired with role-aware navigation and cross-tab token synchronization in `AuthContext`.
-- **Secure Authentication & Onboarding**: Public signup forces `EMPLOYEE`, `bcrypt` (`10` rounds) password hashing, JWT Bearer auth, one-time manager bootstrap, legacy role migration, and SHA-256 token-based employee activation (`7d` expiry; manual activation link sharing).
-- **Enterprise Application Shell & Visual Identity**:
-  - Redesigned **Slate & Precision Blue** design system (`#263442` Deep Slate sidebar, `#2563EB` Primary Blue, `#0F766E` Secondary Teal, `#F3F5F7` light canvas, `#E1E6EB` borders) with centralized CSS variables (`client/src/index.css` + `tailwind.config.js`) and purposeful **Deep Graphite Dark Mode** (`#0F1419` / `#161D24`).
-  - Collapsible Deep Slate sidebar (`Workspace`, `Workforce`, `Project Operations`, `Management`) with left blue active-route indicators, bottom user summary + sign out, smooth mobile drawer, and clickable breadcrumb navigation.
-  - **Debounced Cross-Entity Global Search (`⌘K` / `Ctrl+K`)**: Authorization-aware search across Projects, Tasks, Issues, Employees, Milestones, Risks & Blockers, and Documents using existing backend endpoints.
-  - **Account Menu, Theme Toggle & Split AuthLayout**: Header theme switcher, `/settings` appearance preferences (`localStorage['devtrack_theme']`), profile dropdown (`My Profile`, `Settings`, theme toggle, `Sign out`), global `ToastProvider`, and split enterprise authentication screens (`Login`, `Register`, `Activate`).
-- **Role-Specific Dashboards & Analytics**:
-  - **Manager Dashboard**: Executive header with current date, compact 5-column KPI row (`KpiCard` with non-truncated labels), balanced 2-column analytics (Task Distribution, Project Portfolio Status SVG donut, Employee Workload & Department Workload), filterable **Project Health & Operations** `DataTable`, Risk & Delivery summary (Critical Risks, Unresolved Blockers, Upcoming & Overdue Milestones), Team Working Hours chart, Pending Approvals, and scrollable Recent Activity.
-  - **Employee Dashboard**: Personalized greeting, project & completion KPIs, Today & Weekly logged hours, live ticking **Running Timer** widget (synced from `/api/timesheets/my`), My Assigned Tasks, Assigned Milestones, Personal Open Blockers, Deadlines, and Recent Activity.
-- **Redesigned Project Workspace (`/projects/:id`)**:
-  - Command header with status badge, owner avatar, member avatar stack, schedule dates, and live task completion progress bar.
-  - Tabbed workspace (`Overview`, `Tasks`, `Issues`, `Milestones`, `Risks`, `Documents`, `Timesheets` [Manager], `Activity`) preserving deep links to dedicated module views.
-- **Reusable UI Primitives & Enterprise Data Tables**:
-  - Shared `client/src/components/ui/` library (`PageHeader`, `KpiCard`, `Button`, `Input`, `Select`, `DatePicker`, `Badge`, `Avatar`, `ProgressBar`, `Modal`, `ConfirmDialog`, `Dropdown`, `Tabs`, `Tooltip`, `Skeleton`, `EmptyState`, `ErrorState`, `ChartContainer`, `DataTable`).
-  - Sortable, responsive `DataTable` views across Projects, Tasks (`Board | Table`), Issues (`List | Table`), Milestones (`Cards | Table`), Risks (`List | Table`), Documents, Employees (`Table | Cards`), and Audit Logs.
-- **Employee Directory & Enhanced Profiles**:
-  - Searchable, filterable directory (`EMP-*`, department, team, employment status, role) with `Table | Cards` view.
-  - Employee Profile page displaying avatar, badges, workload & assigned projects, working-hour summary & timesheet history (for Managers and self), recent actor activity, and role/status management.
-- **Notification Center (`/notifications`) & Audit Trail (`/audit-logs`)**:
-  - Header notification popover with unread counter and one-click mark-read/mark-all-read; Notification Center grouped by date (`Today`, `Yesterday`, `Earlier`) with unread filtering.
-  - Manager-only Audit Logs table filterable by entity (`project`, `task`, `issue`, `milestone`, `risk`, `document`, `timesheet`, `employee`, `department`, `team`).
-- **Timesheets, Milestones, Risks & Pluggable Document Storage**:
-  - Live start/stop timers, manual time entries with overlap/24h checks, and manager approval/rejection workflows.
-  - Task-backed milestone progress & approaching/overdue alerts; server-scored risk/blocker matrix & comments; multipart document uploads with magic-byte verification and Local / S3-compatible storage adapters.
+DevTrack provides a single, role-scoped operational workspace designed to:
+- Centralize project delivery, Kanban task execution, bug reporting, and issue triage.
+- Enforce strict backend **Manager / Employee** RBAC and project-membership boundaries on every API route.
+- Give engineering teams transparent workforce directories, weekly time tracking with approvals, milestone progress tracking, and risk/blocker registers.
+- Maintain verifiable automated test coverage (Jest + Supertest + `mongodb-memory-server` on the backend; Vitest + React Testing Library on the frontend).
+
+---
+
+## Implemented Features
+
+- **JWT Authentication & Role-Based Access Control (`MANAGER` / `EMPLOYEE`)**:
+  - Public signup forces `EMPLOYEE`; `bcrypt` (10 rounds) password hashing; JWT Bearer authentication; one-time manager bootstrap; legacy role migration; SHA-256 token-based employee invite activation (`7d` expiry; manual activation link sharing).
+  - Cross-tab token synchronization in `AuthContext` and strict backend guards (`authenticate`, `requireManager`, object-level project access checks).
+- **Project & Task Management**:
+  - Project CRUD, owner/member management, cascade deletion, search/filtering/pagination.
+  - Task Kanban board and sortable table view, status updates, priority levels, member-only assignment checks, task comments.
+- **Issues & Comments**:
+  - Bug, feature, and improvement reporting with severity/status workflows, assignment validation, chronological comments, and cascade cleanup.
+- **Dashboard & Activity Tracking**:
+  - **Manager Dashboard**: Executive KPI strip, Task Distribution, Project Portfolio Status SVG donut, Employee & Department Workload, Project Health table, Risk & Delivery summary, Working Hours chart, Pending Approvals, and scrollable Recent Activity.
+  - **Employee Dashboard**: Personalized greeting, assigned tasks, deadlines, Today & Weekly logged hours, live Running Timer widget, milestones, blockers, and Recent Activity.
+- **Timesheets & Approvals**:
+  - Live start/stop timers, manual time entries with overlap/negative-duration checks, weekly submission, and manager approve/reject workflows (self-approval blocked).
+- **Project Milestones**:
+  - Manager-managed milestones with same-project linked tasks, backend-derived completion percentages, and approaching/overdue detection.
+- **Risks & Blockers**:
+  - Risk/blocker register with backend-computed severity, mitigation progress updates, comments, resolution/closure, and audit logging.
+- **Project Documents & Attachments**:
+  - Multipart uploads with extension allow/block lists, MIME matching, magic-byte validation, 10 MB default limit, UUID storage keys, path-traversal protection, and Local / S3-compatible storage adapters with short-lived signed download URLs.
+- **Employees, Teams, Departments & Notifications**:
+  - Searchable Employee Directory (`Table | Cards`), Employee Profile pages, Department & Team management, persistent in-app Notification Center (grouped by date with read/mark-all-read), Manager-only Audit Logs, and debounced cross-entity global search (`⌘K` / `Ctrl+K`).
 
 ---
 
 ## Technology Stack
 
-- **Frontend**: React 18, Vite (route-level `React.lazy` + `Suspense` code splitting), JavaScript, Tailwind CSS (`darkMode: 'class'`), React Router v6, Axios, Lucide React
-- **Backend**: Node.js, Express.js, JavaScript, Mongoose, MongoDB Atlas, `jsonwebtoken`, `bcrypt`, `zod`, `multer`, `@aws-sdk/client-s3`, `@aws-sdk/s3-request-presigner`, `helmet`, `cors`, `morgan`
+- **Frontend**: React 18, Vite, Tailwind CSS (`darkMode: 'class'`), JavaScript, React Router v6, Axios, Lucide React
+- **Backend**: Node.js, Express.js, JavaScript, MongoDB, Mongoose
+- **Security & Validation**: JWT (`jsonwebtoken`), `bcrypt`, `zod`, `helmet`, `cors`, `multer`
+- **Storage**: Local filesystem adapter (development) & AWS S3-compatible storage (`@aws-sdk/client-s3`, `@aws-sdk/s3-request-presigner`)
 - **Testing**: Jest, Supertest, `mongodb-memory-server`, Vitest, React Testing Library
 
 ---
 
-## System Architecture & Folder Structure
+## Architecture & Request / Data Flow
 
 ```text
 React SPA (Vite + Tailwind + AuthContext + ThemeContext + ToastContext)
    │  HTTPS + JWT Bearer Token (Axios interceptors, cross-tab token sync)
    ▼
 Express REST API (/api/*)
-   ├── Middleware: helmet, cors, morgan, json, authenticate, requireManager, validate (Zod), multer upload, errorHandler
-   ├── Controllers & Services: RBAC guards, timesheet/milestone/risk engines, storage abstraction (Local / S3), MongoDB aggregations
-   └── Mongoose Models: User, Department, Team, Project, Task, TaskComment, Issue, IssueComment,
-                        TimeEntry, Timesheet, Milestone, ProjectRisk, RiskComment, ProjectDocument, Notification, Activity
+   ├── Global Middleware: trust proxy, helmet, cors (allowlist), morgan, express.json
+   ├── Route Middleware: IP rate limiters (/api/auth/*), authenticate, requireManager,
+   │                     validate (Zod), requireProjectAccess, multer upload
+   ├── Controllers & Services: MVC + service layer, RBAC guards, timesheet/milestone/risk engines,
+   │                           storage abstraction (Local / S3), MongoDB aggregation pipelines
+   └── Mongoose Models (16): User, Department, Team, Project, Task, TaskComment, Issue, IssueComment,
+                             TimeEntry, Timesheet, Milestone, ProjectRisk, RiskComment,
+                             ProjectDocument, Notification, Activity
 ```
 
-```text
-DevTrack/
-├── package.json
-├── README.md
-├── client/
-│   ├── vercel.json
-│   ├── tailwind.config.js             # Semantic RGB tokens + darkMode: 'class'
-│   └── src/
-│       ├── index.css                  # Light & Dark CSS design tokens
-│       ├── App.jsx                    # ThemeProvider, ToastProvider, AuthProvider, lazy routes
-│       ├── components/
-│       │   ├── ui/                    # Reusable enterprise UI primitives & DataTable
-│       │   ├── AppShell.jsx           # Collapsible sidebar, global search, theme toggle, notifications, profile menu
-│       │   └── ...                    # Domain forms, charts, Kanban board, meta badges
-│       ├── context/                   # AuthContext (cross-tab sync), ThemeContext, ToastContext
-│       ├── hooks/                     # useAuth, useTheme, useToast
-│       ├── pages/                     # Workspace, Dashboard, Projects, ProjectDetails (tabbed workspace),
-│       │                              # Tasks, Issues, Employees, EmployeeProfile, TeamsDepartments,
-│       │                              # Timesheets, Milestones, Risks, Documents, Notifications, AuditLogs, Settings
-│       ├── services/                  # Domain API clients + searchService.js
-│       └── test/                      # Vitest + RTL test suites (incl. phase3.test.jsx)
-└── server/
-    ├── .env.example
-    └── src/
-        ├── models/                    # 16 Mongoose schemas
-        ├── validators/                # Zod request validators per domain
-        ├── services/                  # Business logic, storage.service.js (Local & S3), dashboard aggregations
-        ├── controllers/               # Route controllers
-        ├── routes/                    # /api/* routers
-        ├── middleware/                # auth.middleware, validate, upload.middleware, errorHandler
-        ├── scripts/                   # migrateRoles.js, bootstrapManager.js
-        └── tests/                     # Jest + Supertest + mongodb-memory-server suites
-```
-
----
-
-## Database Models & Role Permission Matrix
-
-- **`TimeEntry` & `Timesheet`**: `TimeEntry` links `employee`, `project`, optional `task`, and parent `timesheet`. `Timesheet` enforces unique `{ employee, weekStartDate }` and tracks weekly `entries`, `totalMinutes`, `status`, `reviewedBy`, and `reviewComment`.
-- **`Milestone`**: Links `project`, `owner`, and `linkedTasks` (`[Task]`, same-project validated) with derived progress percentages and overdue detection.
-- **`ProjectRisk` & `RiskComment`**: `ProjectRisk` links `project`, `reportedBy`, optional `owner`, server-computed `severity`, `type` (`risk | blocker`), `status`, and `mitigationPlan`; `RiskComment` links `risk` and `author`.
-- **`ProjectDocument`**: Links `project`, `uploadedBy`, optional `relatedTask`, optional `relatedIssue`, storing `storageKey`, `storageProvider` (`local | s3`), `mimeType`, `size`, and `category`.
-- **Core Models**: `User`, `Department`, `Team`, `Project`, `Task`, `TaskComment`, `Issue`, `IssueComment`, `Notification`, and `Activity`.
+### Role Permission Matrix
 
 | Capability | `MANAGER` | `EMPLOYEE` |
 | --- | :---: | :---: |
 | Projects CRUD & Member Management | Yes | View accessible projects only |
-| Tasks Create / Assign / Delete | Full access | Create (unassigned/self only), update own, comment |
-| Issues Report, Update & Resolve | Full access (including assign & resolve/close) | Report, comment, update open/in-progress on own |
-| Employees, Departments & Teams Admin | Yes | View directory & org; edit own contact/skills |
-| Timesheets & Live Timers | Log time, filter & approve/reject others' sheets (no self-approval) | Log time, edit/delete draft/rejected entries, submit weekly sheet |
+| Tasks Create / Assign / Delete | Full access | Create (unassigned/self), update own, comment |
+| Issues Report, Update & Resolve | Full access | Report, comment, update open/in-progress on own |
+| Employees, Departments & Teams Admin | Yes | View directory/org; edit own contact/skills |
+| Timesheets & Live Timers | Log time, approve/reject others' sheets | Log time, edit draft/rejected, submit weekly |
 | Project Milestones | Create, edit, link tasks, delete | View accessible milestones & progress |
-| Risks & Blockers | Report, assign owners, edit priority, resolve/close, delete | Report, comment, update mitigation progress if owner |
-| Project Documents | Upload, preview/download (project member), delete | Upload, preview/download (project member), delete own uploads only |
+| Risks & Blockers | Report, assign, prioritize, resolve, delete | Report, comment, update mitigation if owner |
+| Project Documents | Upload, download (member), delete | Upload, download (member), delete own only |
 | Manager Dashboard & Audit Logs | Yes | No (`403 FORBIDDEN`) |
 | Employee Dashboard, Notifications & Settings | Yes | Yes |
 
 ---
 
-## Navigation Structure
+## Project Directory Structure
 
-- **Workspace**: Overview (`/`), Dashboard (`/dashboard`), Projects (`/projects`), Tasks (`/tasks`), Issues (`/issues`)
-- **Workforce**: Employees (`/employees`), Teams & Departments (`/teams`), Timesheets (`/timesheets`)
-- **Project Operations**: Milestones (`/milestones`), Risks & Blockers (`/risks`), Documents (`/documents`)
-- **Management**: Notifications (`/notifications`), Audit Logs (`/audit-logs`, Manager-only), Settings (`/settings`)
+```text
+DevTrack/
+├── package.json              # Root scripts (install:all, dev, test, build)
+├── README.md
+├── .gitignore
+├── client/
+│   ├── vercel.json           # SPA rewrite fallback for Vercel
+│   ├── .env.example
+│   ├── tailwind.config.js    # Semantic tokens + GS font family
+│   ├── public/fonts/         # Self-hosted Google Sans (400, 500, 600, 700) WOFF2
+│   └── src/
+│       ├── index.css         # Light & Dark design tokens
+│       ├── App.jsx           # Providers & lazy-loaded routes
+│       ├── components/       # AppShell, AuthLayout, ui/ primitives, domain modules
+│       ├── context/          # AuthContext, ThemeContext, ToastContext
+│       ├── hooks/            # useAuth, useTheme, useToast
+│       ├── pages/            # Route-level pages
+│       ├── services/         # Axios API clients
+│       ├── test/             # Vitest + React Testing Library suites
+│       └── utils/            # Auth storage helpers
+└── server/
+    ├── .env.example
+    └── src/
+        ├── app.js            # Express app, Helmet, CORS, routes, error handler
+        ├── config/           # env.js, database connection
+        ├── controllers/      # Route controllers
+        ├── middleware/       # auth, rateLimit, upload, validate, errorHandler, notFound
+        ├── models/           # 16 Mongoose schemas
+        ├── routes/           # /api/* routers
+        ├── scripts/          # migrateRoles.js, bootstrapManager.js
+        ├── services/         # Business logic, storage (Local/S3), dashboard aggregations
+        ├── utils/            # AppError, apiResponse, asyncHandler, filename sanitizer
+        ├── validators/       # Zod schemas per domain
+        └── tests/            # Jest + Supertest + mongodb-memory-server suites
+```
 
 ---
 
-## Environment Variables & Setup
+## Installation & Setup
+
+```bash
+git clone https://github.com/VishalKimbahune/DevTrack.git
+cd DevTrack
+npm install
+npm run install:all
+```
+
+Create local environment files from the templates:
+- Copy `server/.env.example` → `server/.env` and fill in your credentials.
+- Copy `client/.env.example` → `client/.env`.
+
+### Environment Variables
 
 Backend (`server/.env`):
 
 ```env
-MONGODB_URI=mongodb+srv://<username>:<password>@<cluster>.mongodb.net/devtrack?retryWrites=true&w=majority
-JWT_SECRET=replace_with_a_long_random_secret
+# Required
+MONGODB_URI=
+JWT_SECRET=
 JWT_EXPIRES_IN=7d
 PORT=5000
-CLIENT_URL=http://localhost:5173
+# Required in production (comma-separated allowed origins, no wildcard with credentials)
+CLIENT_URL=
+
+# Optional first-manager bootstrap (used once when no MANAGER exists)
 BOOTSTRAP_MANAGER_EMAIL=
 
-# Document Storage
+# Optional Phase A auth rate limiting & login lockout
+AUTH_RATE_LIMIT_WINDOW_MS=900000
+AUTH_RATE_LIMIT_MAX=20
+LOGIN_MAX_FAILED_ATTEMPTS=5
+LOGIN_LOCKOUT_MS=900000
+
+# Document storage (local for dev, s3 for S3-compatible production storage)
 STORAGE_PROVIDER=local
 LOCAL_UPLOAD_DIR=uploads
 MAX_UPLOAD_SIZE_MB=10
@@ -153,47 +177,107 @@ Frontend (`client/.env`):
 VITE_API_URL=/api
 ```
 
-### Local Setup & Testing
+### Manager Bootstrap & Role Migration
 
 ```bash
-npm install
-npm run install:all
-npm run dev
-```
-
-Migration & First-Manager Bootstrap:
-
-```bash
-npm --prefix server run migrate:roles
+# Promote/create the initial MANAGER account (see BOOTSTRAP_MANAGER_EMAIL)
 npm --prefix server run bootstrap:manager
+
+# Migrate legacy user/admin roles to EMPLOYEE (if upgrading an older DB)
+npm --prefix server run migrate:roles
 ```
 
-Tests & Production Build:
+---
+
+## Running, Testing & Building
 
 ```bash
-npm run test:server
-npm run test:client
-npm run build
+# Local development (runs both backend & frontend)
+npm run dev
+
+# Run individually
+npm run dev:server
+npm run dev:client
+
+# Tests
+npm run test:server    # Jest + Supertest + mongodb-memory-server
+npm run test:client    # Vitest + React Testing Library
+npm test               # Both suites
+
+# Production build
+npm run build          # Builds frontend into client/dist
 ```
+
+---
+
+## Deployment Configuration (Vercel + Render + MongoDB Atlas)
+
+- **Database (MongoDB Atlas)**: Provision cluster, whitelist Render egress IPs, set `MONGODB_URI` with the `devtrack` database name.
+- **Backend (Render)**:
+  - Root directory: `server`
+  - Build command: `npm install`
+  - Start command: `npm start`
+  - Required env vars: `NODE_ENV=production`, `MONGODB_URI`, `JWT_SECRET`, `CLIENT_URL` (your exact Vercel URL — startup intentionally fails if missing in production).
+  - Recommended for persistent uploads: configure `STORAGE_PROVIDER=s3` with S3-compatible bucket credentials.
+- **Frontend (Vercel)**:
+  - Root directory: `client`
+  - Build command: `npm run build`
+  - Output directory: `dist`
+  - Env var: `VITE_API_URL=https://<your-render-service>.onrender.com/api`
+  - SPA routing fallback is already configured via `client/vercel.json`.
+
+---
+
+## Security Controls (Including Phase A Hardening)
+
+- **Authentication Rate Limiting**: Zero-dependency fixed-window IP rate limiter on `/api/auth/login`, `/api/auth/register`, and `/api/auth/activate` returning HTTP `429 RATE_LIMITED` with `Retry-After` and `X-RateLimit-*` headers.
+- **Account-Aware Login Lockout**: Tracks consecutive failed attempts per account (`failedLoginAttempts`, `lockUntil`, `select: false`); locks after `LOGIN_MAX_FAILED_ATTEMPTS` (default `5`) for `LOGIN_LOCKOUT_MS` (default `15m`) returning `429 ACCOUNT_LOCKED`, and resets on successful login.
+- **Upload Authorization Before Multer**: `POST /api/projects/:projectId/documents` strictly enforces `authenticate` → `validate(projectIdParamSchema)` → `requireProjectAccess` → `Multer` → `validate(uploadDocumentSchema)` → file validation & storage. Unauthorized requests are rejected with `403` before buffering file bytes into memory.
+- **Filename Sanitization**: Shared `sanitizeFilenameForHeader()` strips CRLF, null bytes, ASCII control chars, quotes, backslashes, and path components from `Content-Disposition` headers in both direct streaming and S3 signed URL downloads.
+- **Production-Safe CORS**: Fails startup in `NODE_ENV=production` if neither `CLIENT_URL` nor `CLIENT_ORIGIN` is configured; strips wildcards (`*`) when credentials are enabled; allows `localhost:5173`/`5174` only in development; explicitly restricts allowed methods and headers; preserves non-browser requests without an `Origin` header.
+- **Account-State Enumeration Protection**: Unactivated/invited accounts and inactive accounts with wrong passwords return generic `401 INVALID_CREDENTIALS` before disclosing account state.
+
+---
+
+## UI Design System
+
+- **Visual Identity**: Obsidian Navy (`#0B0A1F` structural sidebar, `#030712` ink/primary CTAs), crisp Paper White (`#FFFFFF`) surfaces over soft Alabaster (`#F4F5F9`) canvas with `#E3E6F0` hairline borders, and restrained Electric Royal Indigo (`#3B4FD8`) accents.
+- **Typography**: Self-hosted **Google Sans** (`"GS"`, weights `400`, `500`, `600`, `700`) served from `client/public/fonts/*.woff2` (zero external font CDN dependency).
+- **Light & Dark Themes**: Centralized CSS variables in `client/src/index.css` powering both light mode and a deliberate obsidian-navy dark theme (`#050712` canvas, `#0E1124` surfaces, `#242848` borders) persisted in `localStorage`.
 
 ---
 
 ## Screenshots
 
-- *Add verified UI screenshots of the Manager Dashboard (Light & Dark), Employee Dashboard, Project Workspace Tabs, Kanban Board, Global Search, and Employee Directory here after capturing from your running environment.*
+*No committed screenshots are stored in the repository yet. To add them under `docs/screenshots/`, capture:*
+1. `login-desktop.png` & `register-desktop.png` (1440×900)
+2. `login-mobile.png` (390×844)
+3. `manager-dashboard-light.png` & `manager-dashboard-dark.png`
+4. `employee-dashboard.png`
+5. `project-workspace-tabs.png`
+6. `kanban-board.png`
+7. `employee-directory.png`
 
 ---
 
-## Current Limitations & Future Roadmap
+## AI Development Experience (Code0 Review Workflow)
 
-**Implemented Now (Phases 1, 2 & 3)**: RBAC, cross-tab auth sync, invite activation, employees/departments/teams, projects, Kanban + table tasks, issues + comments, timesheets & live timers with approvals, milestones, risks & blockers, document storage (Local + S3), Manager & Employee dashboards with SVG analytics, Project Workspace tabs, debounced cross-entity global search, light/dark themes, reusable UI primitives, and route-level lazy loading.
+During development and hardening, **Code0** was used as an independent read-only review and verification assistant alongside implementation, keeping reviews grounded in actual source lines and automated test output before making changes.
 
-**Current Limitations**:
-- Notifications are persistent in MongoDB and refresh on navigation/actions; real-time WebSocket/SSE push delivery is not implemented.
-- Employee invitation tokens are returned to the manager for manual sharing; outbound SMTP email delivery is not configured.
-- Settings (`/settings`) stores UI appearance preferences client-side and surfaces workspace governance policy without modifying backend workspace configuration schemas.
+Representative review tasks performed with Code0:
+1. **File Upload & Document Download IDOR Audit**: Traced Multer middleware, `document.controller.js`, `document.service.js`, `storage.service.js`, and `project.service.js` to confirm magic-byte/MIME/size checks existed before `saveFile()` (avoiding duplicate validation) and confirm no IDOR existed before `getSignedDownloadUrl()`, while catching upload middleware ordering and CRLF header stripping.
+2. **CORS Configuration Audit**: Inspected `server/src/app.js` and `env.js` to document exact behavior for allowed, disallowed, missing, and development origins, then drafted production fail-fast validation.
+3. **Authentication Security & Enumeration Review**: Reviewed `auth.routes.js`, `auth.service.js`, and `User.model.js` to plan IP rate limiting, account-aware lockout, and generic `401` responses for invited/inactive accounts without breaking activation or `GET /api/auth/me`.
+4. **Final GitHub Submission Read-Only Audit**: Verified branch, remote, `.gitignore`, tracked `.env`/upload exclusions, uncommitted changes, and README accuracy prior to staging.
 
-**Future Roadmap**:
-- Outbound SMTP email delivery & scheduled background reminder worker.
-- Real-time notification streaming over WebSockets / Server-Sent Events.
-- Sprint cycles, story points, and velocity burn-down analytics.
+---
+
+## Known Limitations & Future Improvements
+
+**Not yet implemented (planned / out of scope for current submission):**
+- **Refresh-token rotation & server-side logout invalidation**: Access tokens currently remain stateless JWTs (`7d` default); logout clears client storage only.
+- **Password reset flow** (`forgot-password` / `reset-password` with single-use hashed expiring tokens).
+- **Outbound SMTP email delivery** (employee invitation tokens are returned to the manager for manual sharing).
+- **Redis-backed / distributed rate limiting** (current IP rate limiter is in-memory per Node.js instance).
+- **Real-time WebSocket/SSE push notifications** (notifications are persistent in MongoDB and refresh on navigation/actions).
+- **Automated live Chrome screenshots** in CI/headless browser environments.
