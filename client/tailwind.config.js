@@ -10,6 +10,7 @@ export default {
         sidebar: 'rgb(var(--color-subtle) / <alpha-value>)',
         subtle: 'rgb(var(--color-subtle) / <alpha-value>)',
         hover: 'rgb(var(--color-hover) / <alpha-value>)',
+        focus: 'rgb(var(--color-focus) / <alpha-value>)',
         nav: {
           DEFAULT: 'rgb(var(--color-nav) / <alpha-value>)',
           hover: 'rgb(var(--color-nav-hover) / <alpha-value>)',
@@ -22,6 +23,11 @@ export default {
           DEFAULT: 'rgb(var(--color-primary) / <alpha-value>)',
           hover: 'rgb(var(--color-primary-hover) / <alpha-value>)',
           soft: 'rgb(var(--color-primary-soft) / <alpha-value>)',
+          ink: 'rgb(var(--color-primary-ink) / <alpha-value>)',
+        },
+        cta: {
+          DEFAULT: 'rgb(var(--color-cta) / <alpha-value>)',
+          hover: 'rgb(var(--color-cta-hover) / <alpha-value>)',
         },
         teal: {
           DEFAULT: 'rgb(var(--color-teal) / <alpha-value>)',
@@ -34,6 +40,7 @@ export default {
         },
         danger: {
           DEFAULT: 'rgb(var(--color-danger) / <alpha-value>)',
+          fill: 'rgb(var(--color-danger-fill) / <alpha-value>)',
           soft: 'rgb(var(--color-danger-soft) / <alpha-value>)',
         },
         ink: {
@@ -41,12 +48,26 @@ export default {
           secondary: 'rgb(var(--color-ink-secondary) / <alpha-value>)',
           muted: 'rgb(var(--color-ink-muted) / <alpha-value>)',
         },
-        border: 'rgb(var(--color-border) / <alpha-value>)',
+        border: {
+          DEFAULT: 'rgb(var(--color-border) / <alpha-value>)',
+          strong: 'rgb(var(--color-border-strong) / <alpha-value>)',
+        },
       },
       fontFamily: {
-        sans: ['Inter', 'system-ui', '-apple-system', 'BlinkMacSystemFont', 'sans-serif'],
+        sans: [
+          '"GS"',
+          'ui-sans-serif',
+          'system-ui',
+          '-apple-system',
+          '"Segoe UI"',
+          'Roboto',
+          '"Helvetica Neue"',
+          'Arial',
+          'sans-serif',
+        ],
       },
       boxShadow: {
+        xs: 'var(--shadow-xs)',
         card: 'var(--shadow-card)',
         elevated: 'var(--shadow-elevated)',
       },

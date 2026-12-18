@@ -2,90 +2,151 @@
 @tailwind components;
 @tailwind utilities;
 
+/* ------------------------------------------------------------------
+   Fonts — Google Sans (SIL OFL 1.1), self-hosted WOFF2 assets
+   ------------------------------------------------------------------ */
+@font-face {
+  font-family: 'GS';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url('/fonts/google-sans-400.woff2') format('woff2');
+}
+
+@font-face {
+  font-family: 'GS';
+  font-style: normal;
+  font-weight: 500;
+  font-display: swap;
+  src: url('/fonts/google-sans-500.woff2') format('woff2');
+}
+
+@font-face {
+  font-family: 'GS';
+  font-style: normal;
+  font-weight: 600;
+  font-display: swap;
+  src: url('/fonts/google-sans-600.woff2') format('woff2');
+}
+
+@font-face {
+  font-family: 'GS';
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url('/fonts/google-sans-700.woff2') format('woff2');
+}
+
 :root {
-  /* Light theme — Slate & Precision Blue */
-  --color-canvas: 243 245 247;         /* #F3F5F7 */
+  /* Light theme — Obsidian Navy, Alabaster & Electric Royal Indigo */
+  --font-sans: 'GS', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue',
+    Arial, sans-serif;
+
+  --color-canvas: 244 245 249;         /* #F4F5F9 */
   --color-surface: 255 255 255;        /* #FFFFFF */
-  --color-subtle: 237 241 245;         /* #EDF1F5 */
-  --color-hover: 237 241 245;          /* #EDF1F5 */
-  --color-border: 225 230 235;         /* #E1E6EB */
+  --color-subtle: 241 243 249;         /* #F1F3F9 */
+  --color-hover: 235 238 247;          /* #EBEEF7 */
+  --color-border: 227 230 240;         /* #E3E6F0 */
+  --color-border-strong: 197 203 224;  /* #C5CBE0 */
+  --color-focus: 130 144 232;          /* #8290E8 */
 
-  --color-ink: 23 33 43;               /* #17212B */
-  --color-ink-secondary: 102 115 130;  /* #667382 */
-  --color-ink-muted: 138 150 163;      /* #8A96A3 */
+  --color-ink: 3 7 18;                 /* #030712 */
+  --color-ink-secondary: 71 80 105;    /* #475069 */
+  --color-ink-muted: 107 116 140;      /* #6B748C */
 
-  --color-nav: 38 52 66;               /* #263442 */
-  --color-nav-hover: 47 64 81;         /* #2F4051 */
-  --color-nav-active: 53 72 90;        /* #35485A */
-  --color-nav-border: 52 70 88;        /* #344658 */
-  --color-nav-text: 241 245 249;       /* #F1F5F9 */
-  --color-nav-muted: 154 168 182;      /* #9AA8B6 */
+  --color-nav: 11 10 31;               /* #0B0A1F */
+  --color-nav-hover: 23 22 54;         /* #171636 */
+  --color-nav-active: 33 32 76;        /* #21204C */
+  --color-nav-border: 35 34 72;        /* #232248 */
+  --color-nav-text: 249 250 251;       /* #F9FAFB */
+  --color-nav-muted: 164 170 202;      /* #A4AACA */
 
-  --color-primary: 37 99 235;          /* #2563EB */
-  --color-primary-hover: 29 78 216;    /* #1D4ED8 */
-  --color-primary-soft: 239 246 255;   /* #EFF6FF */
+  --color-primary: 59 79 216;          /* #3B4FD8 */
+  --color-primary-hover: 47 63 194;    /* #2F3FC2 */
+  --color-primary-soft: 238 240 255;   /* #EEF0FF */
+  --color-primary-ink: 59 79 216;      /* #3B4FD8 */
+
+  --color-cta: 3 7 18;                 /* #030712 */
+  --color-cta-hover: 17 24 39;         /* #111827 */
 
   --color-teal: 15 118 110;            /* #0F766E */
-  --color-teal-soft: 240 253 250;      /* #F0FDFA */
+  --color-teal-soft: 236 253 245;      /* #ECFDF5 */
 
-  --color-warning: 217 119 6;          /* #D97706 */
+  --color-warning: 180 83 9;           /* #B45309 */
   --color-warning-soft: 255 251 235;   /* #FFFBEB */
 
   --color-danger: 220 38 38;           /* #DC2626 */
+  --color-danger-fill: 220 38 38;      /* #DC2626 */
   --color-danger-soft: 254 242 242;    /* #FEF2F2 */
 
-  --shadow-card: 0 1px 2px 0 rgba(23, 33, 43, 0.04);
-  --shadow-elevated: 0 10px 25px -5px rgba(23, 33, 43, 0.12), 0 4px 10px -4px rgba(23, 33, 43, 0.06);
+  --shadow-xs: 0 1px 2px 0 rgba(11, 10, 31, 0.05);
+  --shadow-card: 0 1px 2px 0 rgba(11, 10, 31, 0.04), 0 1px 3px 0 rgba(11, 10, 31, 0.03);
+  --shadow-elevated: 0 14px 32px -6px rgba(11, 10, 31, 0.14), 0 4px 12px -4px rgba(11, 10, 31, 0.06);
   color-scheme: light;
 }
 
 html.dark {
-  /* Dark theme — Deep Graphite & Restrained Blue */
-  --color-canvas: 15 20 25;            /* #0F1419 */
-  --color-surface: 22 29 36;           /* #161D24 */
-  --color-subtle: 30 39 48;            /* #1E2730 */
-  --color-hover: 34 45 56;             /* #222D38 */
-  --color-border: 42 54 66;            /* #2A3642 */
+  /* Dark theme — Deliberate Obsidian & Deep Midnight Navy */
+  --color-canvas: 5 7 18;              /* #050712 */
+  --color-surface: 14 17 36;           /* #0E1124 */
+  --color-subtle: 21 25 49;            /* #151931 */
+  --color-hover: 29 34 65;             /* #1D2241 */
+  --color-border: 36 40 72;            /* #242848 */
+  --color-border-strong: 73 81 130;    /* #495182 */
+  --color-focus: 112 124 214;          /* #707CD6 */
 
-  --color-ink: 241 245 249;            /* #F1F5F9 */
-  --color-ink-secondary: 154 168 182;  /* #9AA8B6 */
-  --color-ink-muted: 107 122 138;      /* #6B7A8A */
+  --color-ink: 248 250 252;            /* #F8FAFC */
+  --color-ink-secondary: 184 190 212;  /* #B8BED4 */
+  --color-ink-muted: 136 144 170;      /* #8890AA */
 
-  --color-nav: 17 23 29;               /* #11171D */
-  --color-nav-hover: 27 36 46;         /* #1B242E */
-  --color-nav-active: 36 49 62;        /* #24313E */
-  --color-nav-border: 39 52 65;        /* #273441 */
-  --color-nav-text: 241 245 249;       /* #F1F5F9 */
-  --color-nav-muted: 138 150 163;      /* #8A96A3 */
+  --color-nav: 11 10 31;               /* #0B0A1F */
+  --color-nav-hover: 22 21 56;         /* #161538 */
+  --color-nav-active: 33 32 77;        /* #21204D */
+  --color-nav-border: 32 31 66;        /* #201F42 */
+  --color-nav-text: 249 250 251;       /* #F9FAFB */
+  --color-nav-muted: 157 164 196;      /* #9DA4C4 */
 
-  --color-primary: 59 130 246;         /* #3B82F6 */
-  --color-primary-hover: 96 165 250;   /* #60A5FA */
-  --color-primary-soft: 28 45 78;      /* #1C2D4E */
+  --color-primary: 74 94 224;          /* #4A5EE0 */
+  --color-primary-hover: 92 112 238;   /* #5C70EE */
+  --color-primary-soft: 28 35 84;      /* #1C2354 */
+  --color-primary-ink: 154 168 255;    /* #9AA8FF */
 
-  --color-teal: 20 184 166;            /* #14B8A6 */
-  --color-teal-soft: 17 50 48;         /* #113230 */
+  --color-cta: 59 79 216;              /* #3B4FD8 */
+  --color-cta-hover: 74 94 224;        /* #4A5EE0 */
 
-  --color-warning: 245 158 11;         /* #F59E0B */
-  --color-warning-soft: 56 38 16;      /* #382610 */
+  --color-teal: 45 212 191;            /* #2DD4BF */
+  --color-teal-soft: 16 48 48;         /* #103030 */
+
+  --color-warning: 251 191 36;         /* #FBBF24 */
+  --color-warning-soft: 54 36 14;      /* #36240E */
 
   --color-danger: 248 113 113;         /* #F87171 */
-  --color-danger-soft: 60 24 28;       /* #3C181C */
+  --color-danger-fill: 220 38 38;      /* #DC2626 */
+  --color-danger-soft: 58 22 28;       /* #3A161C */
 
-  --shadow-card: 0 1px 2px 0 rgba(0, 0, 0, 0.3);
-  --shadow-elevated: 0 14px 32px -6px rgba(0, 0, 0, 0.55);
+  --shadow-xs: 0 1px 2px 0 rgba(0, 0, 0, 0.35);
+  --shadow-card: 0 1px 3px 0 rgba(0, 0, 0, 0.35);
+  --shadow-elevated: 0 16px 36px -8px rgba(0, 0, 0, 0.65), 0 0 0 1px rgba(255, 255, 255, 0.05);
   color-scheme: dark;
 }
 
 @layer base {
+  html {
+    -webkit-text-size-adjust: 100%;
+    text-size-adjust: 100%;
+  }
+
   html,
   body {
     background-color: rgb(var(--color-canvas));
     color: rgb(var(--color-ink));
-    font-family: Inter, system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
+    font-family: var(--font-sans);
     font-size: 14px;
     line-height: 1.5;
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
+    text-rendering: optimizeLegibility;
+    font-feature-settings: 'kern' 1;
   }
 
   input:not([type='checkbox']):not([type='radio']),
@@ -93,6 +154,24 @@ html.dark {
   textarea {
     background-color: rgb(var(--color-surface));
     color: rgb(var(--color-ink));
+  }
+}
+
+@media (pointer: coarse) {
+  input:not([type='checkbox']):not([type='radio']),
+  select,
+  textarea {
+    font-size: max(16px, 1rem);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
   }
 }
 

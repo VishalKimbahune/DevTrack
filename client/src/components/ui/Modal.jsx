@@ -46,7 +46,7 @@ export default function Modal({
 
   return (
     <div
-      className="fixed inset-0 z-50 bg-ink/40 dark:bg-black/60 flex items-center justify-center p-4"
+      className="fixed inset-0 z-50 bg-ink/45 dark:bg-black/75 flex items-center justify-center p-4"
       role="dialog"
       aria-modal="true"
       aria-labelledby={titleId}
@@ -61,11 +61,11 @@ export default function Modal({
         tabIndex={-1}
         className={`w-full ${
           MAX_WIDTHS[size] || MAX_WIDTHS.md
-        } bg-surface border border-border rounded-lg shadow-elevated max-h-[90vh] overflow-y-auto focus:outline-none`}
+        } bg-surface border border-border rounded-xl shadow-elevated max-h-[90vh] overflow-y-auto focus:outline-none`}
       >
         <div className="flex items-start justify-between gap-4 px-6 py-4 border-b border-border">
           <div>
-            <h2 id={titleId} className="text-base font-semibold text-ink">
+            <h2 id={titleId} className="text-base font-semibold tracking-tight text-ink">
               {title}
             </h2>
             {subtitle && <p className="mt-0.5 text-xs text-ink-secondary">{subtitle}</p>}
@@ -75,7 +75,7 @@ export default function Modal({
               type="button"
               onClick={onClose}
               aria-label={`Close ${title || 'dialog'}`}
-              className="rounded p-1 text-ink-secondary hover:text-ink hover:bg-canvas transition-colors"
+              className="rounded-md p-1.5 text-ink-secondary hover:text-ink hover:bg-hover transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus"
             >
               <X className="h-4 w-4" aria-hidden="true" />
             </button>

@@ -24,7 +24,7 @@ export default function Avatar({ name = '', src = '', size = 'sm', className = '
       <img
         src={src}
         alt={name || 'User avatar'}
-        className={`${sizeClass} rounded-md object-cover border border-border shrink-0 ${className}`}
+        className={`${sizeClass} rounded-lg object-cover border border-border shadow-xs shrink-0 ${className}`}
       />
     );
   }
@@ -32,7 +32,7 @@ export default function Avatar({ name = '', src = '', size = 'sm', className = '
   return (
     <div
       aria-hidden="true"
-      className={`${sizeClass} rounded-md bg-nav text-white font-semibold flex items-center justify-center shrink-0 select-none ${className}`}
+      className={`${sizeClass} rounded-lg bg-nav text-nav-text border border-nav-border/60 font-semibold flex items-center justify-center shrink-0 select-none ${className}`}
     >
       {getInitials(name)}
     </div>

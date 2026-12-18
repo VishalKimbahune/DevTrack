@@ -7,16 +7,30 @@ const apiRoutes = require('./routes');
 const notFound = require('./middleware/notFound');
 const errorHandler = require('./middleware/errorHandler');
 
-function parseAllowedOrigins(originConfig) {
-  return String(originConfig || '')
+function parseAllowedOrigins(originConfig, nodeEnv = env.nodeEnv) {
+  const parsed = String(originConfig || '')
     .split(',')
     .map((origin) => origin.trim().replace(/\/+$/, ''))
-    .filter(Boolean);
+    .filter((origin) => origin && origin !== '*');
+
+  if (nodeEnv === 'development') {
+    const devOrigins = ['http://localhost:5173', 'http://localhost:5174'];
+    for (const devOrigin of devOrigins) {
+      if (!parsed.includes(devOrigin)) {
+        parsed.push(devOrigin);
+      }
+    }
+  }
+
+  return parsed;
 }
 
 function createApp() {
   const app = express();
-  const allowedOrigins = parseAllowedOrigins(env.clientOrigin);
+  const runtimeNodeEnv = process.env.NODE_ENV || env.nodeEnv;
+  const runtimeOriginConfig =
+    process.env.CLIENT_URL || process.env.CLIENT_ORIGIN || env.clientOrigin;
+  const allowedOrigins = parseAllowedOrigins(runtimeOriginConfig, runtimeNodeEnv);
 
   app.set('trust proxy', 1);
   app.use(helmet());
@@ -33,6 +47,8 @@ function createApp() {
         return callback(null, false);
       },
       credentials: true,
+      methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
+      allowedHeaders: ['Content-Type', 'Authorization'],
     })
   );
 

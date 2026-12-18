@@ -11,6 +11,7 @@ const {
 const { getSignedUrl } = require('@aws-sdk/s3-request-presigner');
 const { env } = require('../config/env');
 const AppError = require('../utils/AppError');
+const { sanitizeFilenameForHeader } = require('../utils/filename');
 
 const DEFAULT_UPLOAD_ROOT = path.resolve(__dirname, '../../uploads');
 
@@ -113,7 +114,7 @@ async function getSignedDownloadUrl({
 }) {
   const { client, bucket } = getS3Client();
   const safeKey = sanitizeStorageKey(storageKey);
-  const safeFilename = path.basename(originalFilename || 'document').replace(/"/g, '');
+  const safeFilename = sanitizeFilenameForHeader(originalFilename, 'document');
   const disposition = inline ? 'inline' : 'attachment';
   const expiresIn = Number(
     process.env.S3_SIGNED_URL_EXPIRES_SECONDS || env.s3SignedUrlExpiresSeconds || 300

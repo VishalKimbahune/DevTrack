@@ -111,6 +111,14 @@ const SEARCH_SECTIONS = [
   },
 ];
 
+function BrandMark() {
+  return (
+    <div className="h-8 w-8 rounded-[10px] bg-white text-[#030712] flex items-center justify-center shrink-0 shadow-xs">
+      <FolderKanban className="h-[18px] w-[18px]" strokeWidth={2.2} aria-hidden="true" />
+    </div>
+  );
+}
+
 export default function AppShell({ children }) {
   const { user, isManager, logout } = useAuth();
   const { theme, toggleTheme } = useTheme();
@@ -134,6 +142,7 @@ export default function AppShell({ children }) {
   const searchInputRef = useRef(null);
 
   const [isNotifOpen, setIsNotifOpen] = useState(false);
+  const notifContainerRef = useRef(null);
   const [notifications, setNotifications] = useState([]);
   const [unreadCount, setUnreadCount] = useState(0);
 
@@ -144,6 +153,10 @@ export default function AppShell({ children }) {
       // Ignore storage errors
     }
   }, [isCollapsed]);
+
+  useEffect(() => {
+    setIsMobileOpen(false);
+  }, [location.pathname]);
 
   const navSections = useMemo(() => {
     const workspaceItems = [
@@ -210,6 +223,10 @@ export default function AppShell({ children }) {
       if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k') {
         event.preventDefault();
         searchInputRef.current?.focus();
+      } else if (event.key === 'Escape') {
+        setIsSearchOpen(false);
+        setIsNotifOpen(false);
+        setIsMobileOpen(false);
       }
     }
     document.addEventListener('keydown', handleKeyDown);
@@ -226,6 +243,17 @@ export default function AppShell({ children }) {
     document.addEventListener('mousedown', handleOutside);
     return () => document.removeEventListener('mousedown', handleOutside);
   }, [isSearchOpen]);
+
+  useEffect(() => {
+    if (!isNotifOpen) return undefined;
+    function handleOutside(event) {
+      if (notifContainerRef.current && !notifContainerRef.current.contains(event.target)) {
+        setIsNotifOpen(false);
+      }
+    }
+    document.addEventListener('mousedown', handleOutside);
+    return () => document.removeEventListener('mousedown', handleOutside);
+  }, [isNotifOpen]);
 
   useEffect(() => {
     const trimmed = globalSearch.trim();
@@ -331,11 +359,11 @@ export default function AppShell({ children }) {
 
   function renderNavLinks(onItemClick, compact = false) {
     return (
-      <nav aria-label="Primary navigation" className="mt-3 space-y-5">
+      <nav aria-label="Primary navigation" className="mt-2 space-y-5">
         {navSections.map((section) => (
           <div key={section.title}>
             {!compact && (
-              <p className="px-2.5 mb-1.5 text-[10.5px] font-semibold uppercase tracking-wider text-nav-muted">
+              <p className="px-2.5 mb-1.5 text-[10.5px] font-semibold uppercase tracking-[0.06em] text-nav-muted/80">
                 {section.title}
               </p>
             )}
@@ -347,11 +375,14 @@ export default function AppShell({ children }) {
                   end={end}
                   onClick={onItemClick}
                   title={compact ? label : undefined}
+                  aria-label={compact ? label : undefined}
                   className={({ isActive }) =>
-                    `relative flex items-center gap-2.5 rounded-md px-2.5 py-2 text-[13px] font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary ${
+                    `relative flex items-center ${
+                      compact ? 'justify-center px-2' : 'gap-2.5 px-2.5'
+                    } rounded-lg py-2 text-[13.5px] font-medium transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary ${
                       isActive
                         ? 'bg-nav-active text-white'
-                        : 'text-nav-text/80 hover:text-white hover:bg-nav-hover'
+                        : 'text-nav-text/75 hover:text-white hover:bg-nav-hover'
                     }`
                   }
                 >
@@ -360,13 +391,14 @@ export default function AppShell({ children }) {
                       {isActive && (
                         <span
                           aria-hidden="true"
-                          className="absolute left-0 top-1.5 bottom-1.5 w-[3px] rounded-r bg-primary"
+                          className="absolute left-0 top-2 bottom-2 w-[3px] rounded-r-full bg-primary"
                         />
                       )}
                       <Icon
                         className={`h-4 w-4 shrink-0 ${
-                          isActive ? 'text-blue-400' : 'text-nav-muted'
+                          isActive ? 'text-white' : 'text-nav-muted'
                         }`}
+                        strokeWidth={isActive ? 2 : 1.75}
                         aria-hidden="true"
                       />
                       {!compact && <span className="truncate">{label}</span>}
@@ -387,9 +419,9 @@ export default function AppShell({ children }) {
         {!compact && user && (
           <Link
             to={user.id ? `/employees/${user.id}` : '/settings'}
-            className="flex items-center gap-2.5 rounded-md px-2 py-1.5 hover:bg-nav-hover transition-colors"
+            className="flex items-center gap-2.5 rounded-lg px-2 py-1.5 hover:bg-nav-hover transition-colors duration-150"
           >
-            <div className="h-7 w-7 rounded-md bg-primary text-white text-[11px] font-semibold flex items-center justify-center shrink-0">
+            <div className="h-8 w-8 rounded-lg bg-white/10 border border-white/10 text-white text-[11px] font-semibold flex items-center justify-center shrink-0">
               {(user.name || 'DT')
                 .split(' ')
                 .filter(Boolean)
@@ -397,9 +429,11 @@ export default function AppShell({ children }) {
                 .map((p) => p[0].toUpperCase())
                 .join('')}
             </div>
-            <div className="min-w-0">
-              <p className="text-xs font-medium text-white truncate">{user.name}</p>
-              <p className="text-[10.5px] text-nav-muted truncate">
+            <div className="min-w-0 flex-1">
+              <p className="text-[13px] font-medium text-white truncate leading-tight">
+                {user.name}
+              </p>
+              <p className="text-[11px] text-nav-muted truncate mt-0.5">
                 {user.role || 'EMPLOYEE'}
               </p>
             </div>
@@ -410,7 +444,8 @@ export default function AppShell({ children }) {
           type="button"
           onClick={logout}
           title={compact ? 'Sign out' : undefined}
-          className="w-full inline-flex items-center justify-center gap-2 rounded-md border border-nav-border bg-nav-hover/70 px-3 py-1.5 text-xs font-medium text-nav-text hover:bg-nav-active hover:text-white transition-colors"
+          aria-label={compact ? 'Sign out' : undefined}
+          className="w-full h-8 inline-flex items-center justify-center gap-2 rounded-lg border border-nav-border bg-nav-hover/60 px-3 text-[12.5px] font-medium text-nav-text/90 hover:bg-nav-active hover:text-white transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
         >
           <LogOut className="h-3.5 w-3.5 shrink-0 text-nav-muted" aria-hidden="true" />
           {!compact && <span>Sign out</span>}
@@ -420,24 +455,28 @@ export default function AppShell({ children }) {
   }
 
   return (
-    <div className="h-screen overflow-hidden bg-canvas text-ink flex">
-      {/* Desktop Deep Slate Sidebar */}
+    <div className="h-screen overflow-x-hidden overflow-y-hidden bg-canvas text-ink flex">
+      {/* Desktop Deep Navy Sidebar (#0B0A1F) */}
       <aside
-        className={`h-full overflow-hidden bg-nav text-nav-text border-r border-nav-border hidden md:flex flex-col shrink-0 transition-all duration-150 ${
-          isCollapsed ? 'w-16 p-2.5' : 'w-60 p-3.5'
+        className={`h-full overflow-hidden bg-nav text-nav-text border-r border-nav-border hidden md:flex flex-col shrink-0 transition-[width,padding] duration-150 ${
+          isCollapsed ? 'w-[68px] p-2.5' : 'w-60 p-3.5'
         }`}
       >
-        <div className="flex items-center justify-between gap-2 px-1 py-1 shrink-0">
+        <div
+          className={`flex items-center ${
+            isCollapsed ? 'justify-center flex-col gap-2' : 'justify-between gap-2'
+          } px-1 py-1 shrink-0`}
+        >
           <Link to="/" className="flex items-center gap-2.5 min-w-0">
-            <div className="h-8 w-8 rounded-md bg-primary text-white flex items-center justify-center shrink-0 shadow-card">
-              <FolderKanban className="h-4 w-4" aria-hidden="true" />
-            </div>
+            <BrandMark />
             {!isCollapsed && (
               <div className="min-w-0">
-                <span className="text-[15px] font-semibold tracking-tight text-white block leading-tight">
-                  DevTrack
+                <span className="text-[16px] font-semibold tracking-[-0.02em] text-white block leading-tight">
+                  DevTrack<span className="text-primary">.</span>
                 </span>
-                <span className="text-[10.5px] text-nav-muted block">Operations Suite</span>
+                <span className="text-[10.5px] text-nav-muted block leading-tight mt-0.5">
+                  Operations Suite
+                </span>
               </div>
             )}
           </Link>
@@ -446,7 +485,8 @@ export default function AppShell({ children }) {
             type="button"
             onClick={() => setIsCollapsed((prev) => !prev)}
             aria-label={isCollapsed ? 'Expand sidebar' : 'Collapse sidebar'}
-            className="rounded p-1 text-nav-muted hover:text-white hover:bg-nav-hover transition-colors"
+            title={isCollapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+            className="rounded-md p-1.5 text-nav-muted hover:text-white hover:bg-nav-hover transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
           >
             {isCollapsed ? (
               <PanelLeftOpen className="h-4 w-4" aria-hidden="true" />
@@ -456,45 +496,54 @@ export default function AppShell({ children }) {
           </button>
         </div>
 
-        <div className="flex-1 min-h-0 overflow-y-auto scrollbar-none mt-2">
+        <div className="flex-1 min-h-0 overflow-y-auto scrollbar-none mt-2 border-t border-nav-border/60 pt-2">
           {renderNavLinks(undefined, isCollapsed)}
         </div>
 
         {renderSidebarFooter(isCollapsed)}
       </aside>
 
-      {/* Mobile Drawer */}
+      {/* Mobile Navigation Drawer */}
       {isMobileOpen && (
-        <div className="fixed inset-0 z-50 md:hidden flex">
+        <div
+          className="fixed inset-0 z-50 md:hidden flex"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Mobile navigation"
+        >
           <div
-            className="fixed inset-0 bg-ink/50 dark:bg-black/65"
+            className="fixed inset-0 bg-[#030712]/55 dark:bg-black/75"
             onClick={() => setIsMobileOpen(false)}
             aria-hidden="true"
           />
-          <aside className="relative w-64 h-full overflow-hidden bg-nav text-nav-text p-4 flex flex-col z-10 border-r border-nav-border">
+          <aside className="relative w-[272px] max-w-[85vw] h-full overflow-hidden bg-nav text-nav-text p-4 flex flex-col z-10 border-r border-nav-border shadow-elevated">
             <div className="flex items-center justify-between px-1 py-1 shrink-0">
-              <div className="flex items-center gap-2.5">
-                <div className="h-8 w-8 rounded-md bg-primary text-white flex items-center justify-center">
-                  <FolderKanban className="h-4 w-4" aria-hidden="true" />
-                </div>
-                <div>
-                  <span className="text-[15px] font-semibold text-white block leading-tight">
-                    DevTrack
+              <Link
+                to="/"
+                onClick={() => setIsMobileOpen(false)}
+                className="flex items-center gap-2.5 min-w-0"
+              >
+                <BrandMark />
+                <div className="min-w-0">
+                  <span className="text-[16px] font-semibold tracking-[-0.02em] text-white block leading-tight">
+                    DevTrack<span className="text-primary">.</span>
                   </span>
-                  <span className="text-[10.5px] text-nav-muted block">Operations Suite</span>
+                  <span className="text-[10.5px] text-nav-muted block leading-tight mt-0.5">
+                    Operations Suite
+                  </span>
                 </div>
-              </div>
+              </Link>
               <button
                 type="button"
                 onClick={() => setIsMobileOpen(false)}
                 aria-label="Close navigation menu"
-                className="rounded p-1 text-nav-muted hover:text-white"
+                className="rounded-md p-1.5 text-nav-muted hover:text-white hover:bg-nav-hover transition-colors duration-150"
               >
                 <X className="h-4 w-4" aria-hidden="true" />
               </button>
             </div>
 
-            <div className="flex-1 min-h-0 overflow-y-auto scrollbar-none mt-2">
+            <div className="flex-1 min-h-0 overflow-y-auto scrollbar-none mt-2 border-t border-nav-border/60 pt-2">
               {renderNavLinks(() => setIsMobileOpen(false), false)}
             </div>
 
@@ -505,35 +554,48 @@ export default function AppShell({ children }) {
 
       {/* Main Content Area */}
       <div className="flex-1 flex flex-col min-w-0 h-full overflow-hidden">
-        <header className="h-14 shrink-0 border-b border-border bg-surface px-4 sm:px-6 flex items-center justify-between gap-4">
+        <header className="h-14 shrink-0 border-b border-border bg-surface px-4 sm:px-6 flex items-center justify-between gap-3 sm:gap-4">
           <div className="flex items-center gap-3 min-w-0">
             <button
               type="button"
               onClick={() => setIsMobileOpen(true)}
               aria-label="Open navigation menu"
-              className="md:hidden rounded-md border border-border p-1.5 text-ink hover:bg-hover"
+              className="md:hidden h-9 w-9 rounded-lg border border-border bg-surface shadow-xs inline-flex items-center justify-center text-ink hover:bg-hover transition-colors duration-150"
             >
               <Menu className="h-4 w-4" aria-hidden="true" />
             </button>
 
             <nav
               aria-label="Breadcrumb"
-              className="flex items-center gap-1.5 text-xs text-ink-secondary truncate"
+              className="flex items-center gap-1.5 text-[13px] text-ink-secondary truncate"
             >
-              <Link to="/" className="font-medium text-ink-secondary hover:text-ink hidden sm:inline">
+              <Link
+                to="/"
+                className="font-medium text-ink-secondary hover:text-ink transition-colors duration-150 hidden sm:inline"
+              >
                 DevTrack
               </Link>
               {breadcrumbs.map((crumb, idx) => {
                 const isLast = idx === breadcrumbs.length - 1;
                 return (
-                  <span key={`${crumb.label}-${idx}`} className="inline-flex items-center gap-1.5">
-                    <ChevronRight className="h-3.5 w-3.5 text-ink-muted hidden sm:inline" aria-hidden="true" />
+                  <span key={`${crumb.label}-${idx}`} className="inline-flex items-center gap-1.5 min-w-0">
+                    <ChevronRight
+                      className="h-3.5 w-3.5 text-ink-muted shrink-0 hidden sm:inline"
+                      aria-hidden="true"
+                    />
                     {!isLast && crumb.to ? (
-                      <Link to={crumb.to} className="text-ink-secondary hover:text-ink">
+                      <Link
+                        to={crumb.to}
+                        className="text-ink-secondary hover:text-ink transition-colors duration-150 truncate"
+                      >
                         {crumb.label}
                       </Link>
                     ) : (
-                      <span className={isLast ? 'font-semibold text-ink' : 'text-ink-secondary'}>
+                      <span
+                        className={
+                          isLast ? 'font-semibold text-ink truncate' : 'text-ink-secondary truncate'
+                        }
+                      >
                         {crumb.label}
                       </span>
                     )}
@@ -543,27 +605,28 @@ export default function AppShell({ children }) {
             </nav>
           </div>
 
-          <div className="flex items-center gap-2 sm:gap-2.5">
+          <div className="flex items-center gap-2 shrink-0">
             {/* Global Search */}
-            <div ref={searchContainerRef} className="hidden md:block relative w-64 lg:w-80">
+            <div ref={searchContainerRef} className="hidden md:block relative w-60 lg:w-80">
               <form onSubmit={handleGlobalSearch} className="relative">
                 <Search
-                  className="h-3.5 w-3.5 text-ink-muted absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"
+                  className="h-4 w-4 text-ink-muted absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"
                   aria-hidden="true"
                 />
                 <input
                   ref={searchInputRef}
                   type="search"
                   aria-label="Global search"
+                  aria-expanded={isSearchOpen && globalSearch.trim().length >= 2}
                   value={globalSearch}
                   onFocus={() => {
                     if (globalSearch.trim().length >= 2) setIsSearchOpen(true);
                   }}
                   onChange={(e) => setGlobalSearch(e.target.value)}
                   placeholder="Search projects, tasks, people..."
-                  className="w-full h-8 rounded-md border border-border bg-canvas pl-8 pr-11 text-xs text-ink placeholder:text-ink-muted focus:border-primary focus:bg-surface focus:outline-none focus:ring-1 focus:ring-primary"
+                  className="w-full h-9 rounded-lg border border-border bg-canvas pl-9 pr-12 text-[13.5px] text-ink shadow-xs placeholder:text-ink-muted transition-[border-color,box-shadow,background-color] duration-150 focus:border-border-strong focus:bg-surface focus:outline-none focus:ring-[3px] focus:ring-focus/35"
                 />
-                <kbd className="pointer-events-none absolute right-2 top-1/2 -translate-y-1/2 hidden lg:inline-block rounded border border-border bg-surface px-1.5 py-0.5 text-[10px] font-medium text-ink-muted">
+                <kbd className="pointer-events-none absolute right-2 top-1/2 -translate-y-1/2 hidden lg:inline-flex items-center rounded-md border border-border bg-surface px-1.5 py-0.5 text-[10.5px] font-medium text-ink-muted">
                   ⌘K
                 </kbd>
               </form>
@@ -576,7 +639,10 @@ export default function AppShell({ children }) {
                 >
                   {isSearching ? (
                     <div className="p-4 flex items-center gap-2 text-xs text-ink-secondary">
-                      <Loader2 className="h-3.5 w-3.5 animate-spin text-primary" aria-hidden="true" />
+                      <Loader2
+                        className="h-3.5 w-3.5 animate-spin text-primary-ink"
+                        aria-hidden="true"
+                      />
                       <span>Searching workspace...</span>
                     </div>
                   ) : totalSearchMatches === 0 ? (
@@ -590,7 +656,7 @@ export default function AppShell({ children }) {
                         if (items.length === 0) return null;
                         return (
                           <div key={section.key} className="p-2">
-                            <p className="px-2 py-1 text-[10px] font-semibold uppercase tracking-wider text-ink-muted">
+                            <p className="px-2 py-1 text-[10.5px] font-semibold uppercase tracking-wider text-ink-muted">
                               {section.label}
                             </p>
                             <ul className="space-y-0.5">
@@ -602,7 +668,7 @@ export default function AppShell({ children }) {
                                       setIsSearchOpen(false);
                                       setGlobalSearch('');
                                     }}
-                                    className="flex items-center justify-between gap-2 rounded px-2 py-1.5 text-xs hover:bg-hover transition-colors"
+                                    className="flex items-center justify-between gap-2 rounded-md px-2 py-1.5 text-[13px] hover:bg-hover transition-colors duration-150"
                                   >
                                     <span className="font-medium text-ink truncate">
                                       {section.getLabel(item)}
@@ -629,7 +695,7 @@ export default function AppShell({ children }) {
               onClick={toggleTheme}
               aria-label={theme === 'dark' ? 'Switch to light theme' : 'Switch to dark theme'}
               title={theme === 'dark' ? 'Light theme' : 'Dark theme'}
-              className="h-8 w-8 rounded-md border border-border bg-surface inline-flex items-center justify-center text-ink-secondary hover:text-ink hover:bg-hover transition-colors"
+              className="h-9 w-9 rounded-lg border border-border bg-surface shadow-xs inline-flex items-center justify-center text-ink-secondary hover:text-ink hover:bg-hover transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus"
             >
               {theme === 'dark' ? (
                 <Sun className="h-4 w-4 text-warning" aria-hidden="true" />
@@ -639,23 +705,24 @@ export default function AppShell({ children }) {
             </button>
 
             {/* Notifications Bell */}
-            <div className="relative">
+            <div ref={notifContainerRef} className="relative">
               <button
                 type="button"
                 aria-label="Notifications"
+                aria-expanded={isNotifOpen}
                 onClick={() => setIsNotifOpen((prev) => !prev)}
-                className="relative h-8 w-8 rounded-md border border-border bg-surface inline-flex items-center justify-center text-ink-secondary hover:text-ink hover:bg-hover transition-colors"
+                className="relative h-9 w-9 rounded-lg border border-border bg-surface shadow-xs inline-flex items-center justify-center text-ink-secondary hover:text-ink hover:bg-hover transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus"
               >
                 <Bell className="h-4 w-4" aria-hidden="true" />
                 {unreadCount > 0 && (
-                  <span className="absolute -top-1 -right-1 min-w-[1rem] h-4 rounded-full bg-primary px-1 text-[10px] font-semibold text-white flex items-center justify-center">
+                  <span className="absolute -top-1 -right-1 min-w-[1.05rem] h-[1.05rem] rounded-md bg-primary px-1 text-[10px] font-semibold text-white flex items-center justify-center shadow-xs">
                     {unreadCount > 9 ? '9+' : unreadCount}
                   </span>
                 )}
               </button>
 
               {isNotifOpen && (
-                <div className="absolute right-0 mt-2 w-80 bg-surface border border-border rounded-lg shadow-elevated z-40">
+                <div className="absolute right-0 mt-2 w-80 max-w-[calc(100vw-2rem)] bg-surface border border-border rounded-lg shadow-elevated z-40">
                   <div className="px-4 py-2.5 border-b border-border flex items-center justify-between">
                     <span className="text-xs font-semibold text-ink">
                       Notifications ({unreadCount} unread)
@@ -664,7 +731,7 @@ export default function AppShell({ children }) {
                       <button
                         type="button"
                         onClick={handleMarkAllRead}
-                        className="inline-flex items-center gap-1 text-[11px] font-medium text-primary hover:underline"
+                        className="inline-flex items-center gap-1 text-[11px] font-medium text-primary-ink hover:underline"
                       >
                         <Check className="h-3 w-3" aria-hidden="true" />
                         <span>Mark all read</span>
@@ -681,7 +748,7 @@ export default function AppShell({ children }) {
                       {notifications.map((notif) => (
                         <li
                           key={notif.id}
-                          className={`px-4 py-2.5 text-xs ${
+                          className={`px-4 py-2.5 text-xs transition-colors duration-150 ${
                             notif.isRead ? 'bg-surface' : 'bg-primary-soft/60'
                           }`}
                         >
@@ -692,7 +759,7 @@ export default function AppShell({ children }) {
                                 if (!notif.isRead) handleMarkRead(notif.id);
                                 setIsNotifOpen(false);
                               }}
-                              className="font-medium text-ink hover:text-primary"
+                              className="font-medium text-ink hover:text-primary-ink"
                             >
                               {notif.title}
                             </Link>
@@ -700,7 +767,7 @@ export default function AppShell({ children }) {
                               <button
                                 type="button"
                                 onClick={() => handleMarkRead(notif.id)}
-                                className="text-[10px] font-medium text-primary hover:underline shrink-0"
+                                className="text-[10.5px] font-medium text-primary-ink hover:underline shrink-0"
                               >
                                 Read
                               </button>
@@ -716,7 +783,7 @@ export default function AppShell({ children }) {
                     <Link
                       to="/notifications"
                       onClick={() => setIsNotifOpen(false)}
-                      className="text-xs font-medium text-primary hover:underline"
+                      className="text-xs font-medium text-primary-ink hover:underline"
                     >
                       Open Notification Center
                     </Link>
@@ -732,11 +799,11 @@ export default function AppShell({ children }) {
                 <button
                   type="button"
                   aria-label="Account menu"
-                  className="flex items-center gap-2 pl-2 border-l border-border rounded-md py-1 pr-1.5 hover:bg-hover transition-colors"
+                  className="flex items-center gap-2 pl-2.5 border-l border-border rounded-lg py-1 pr-1.5 hover:bg-hover transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus"
                 >
                   <Avatar name={user?.name} src={user?.profileImageUrl} size="sm" />
                   <div className="hidden sm:block text-left leading-tight">
-                    <p className="text-xs font-semibold text-ink">{user?.name}</p>
+                    <p className="text-[13px] font-semibold text-ink">{user?.name}</p>
                     <p className="text-[11px] text-ink-secondary">
                       {user?.role || 'EMPLOYEE'} {user?.employeeId ? `· ${user.employeeId}` : ''}
                     </p>
@@ -749,16 +816,16 @@ export default function AppShell({ children }) {
               }
             >
               {({ close }) => (
-                <div className="py-1.5 text-xs">
+                <div className="py-1.5 text-[13px]">
                   <div className="px-3 py-2 border-b border-border">
                     <p className="font-semibold text-ink truncate">{user?.name}</p>
-                    <p className="text-[11px] text-ink-secondary truncate">{user?.email}</p>
+                    <p className="text-[11.5px] text-ink-secondary truncate">{user?.email}</p>
                   </div>
                   {user?.id && (
                     <Link
                       to={`/employees/${user.id}`}
                       onClick={close}
-                      className="flex items-center gap-2 px-3 py-2 text-ink hover:bg-hover"
+                      className="flex items-center gap-2 px-3 py-2 text-ink hover:bg-hover transition-colors duration-150"
                     >
                       <UserIcon className="h-3.5 w-3.5 text-ink-secondary" aria-hidden="true" />
                       <span>My Profile</span>
@@ -767,7 +834,7 @@ export default function AppShell({ children }) {
                   <Link
                     to="/settings"
                     onClick={close}
-                    className="flex items-center gap-2 px-3 py-2 text-ink hover:bg-hover"
+                    className="flex items-center gap-2 px-3 py-2 text-ink hover:bg-hover transition-colors duration-150"
                   >
                     <Settings className="h-3.5 w-3.5 text-ink-secondary" aria-hidden="true" />
                     <span>Settings</span>
@@ -778,7 +845,7 @@ export default function AppShell({ children }) {
                       toggleTheme();
                       close();
                     }}
-                    className="w-full flex items-center gap-2 px-3 py-2 text-ink hover:bg-hover text-left"
+                    className="w-full flex items-center gap-2 px-3 py-2 text-ink hover:bg-hover text-left transition-colors duration-150"
                   >
                     {theme === 'dark' ? (
                       <Sun className="h-3.5 w-3.5 text-warning" aria-hidden="true" />
@@ -794,7 +861,7 @@ export default function AppShell({ children }) {
                         close();
                         logout();
                       }}
-                      className="w-full flex items-center gap-2 px-3 py-2 text-danger hover:bg-danger-soft/50 text-left"
+                      className="w-full flex items-center gap-2 px-3 py-2 text-danger hover:bg-danger-soft/60 text-left transition-colors duration-150"
                     >
                       <LogOut className="h-3.5 w-3.5" aria-hidden="true" />
                       <span>Sign out</span>
@@ -806,7 +873,7 @@ export default function AppShell({ children }) {
           </div>
         </header>
 
-        <main className="flex-1 overflow-y-auto px-4 py-5 sm:px-6 lg:px-7 lg:py-6">
+        <main className="flex-1 min-w-0 overflow-y-auto overflow-x-hidden px-4 py-5 sm:px-6 lg:px-7 lg:py-6">
           {children}
         </main>
       </div>

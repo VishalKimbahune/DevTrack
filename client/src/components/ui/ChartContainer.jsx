@@ -9,7 +9,7 @@ export default function ChartContainer({
 }) {
   return (
     <section
-      className={`bg-surface border border-border rounded-lg p-5 shadow-card flex flex-col ${className}`}
+      className={`bg-surface border border-border rounded-lg p-5 shadow-xs flex flex-col ${className}`}
     >
       <div className="flex items-start justify-between gap-3 mb-4">
         <div className="min-w-0">

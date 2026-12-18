@@ -111,6 +111,16 @@ const userSchema = new mongoose.Schema(
       select: false,
       default: null,
     },
+    failedLoginAttempts: {
+      type: Number,
+      select: false,
+      default: 0,
+    },
+    lockUntil: {
+      type: Date,
+      select: false,
+      default: null,
+    },
   },
   {
     timestamps: true,
@@ -123,6 +133,8 @@ const userSchema = new mongoose.Schema(
         delete ret.password;
         delete ret.inviteTokenHash;
         delete ret.inviteExpiresAt;
+        delete ret.failedLoginAttempts;
+        delete ret.lockUntil;
         return ret;
       },
     },
@@ -135,6 +147,8 @@ const userSchema = new mongoose.Schema(
         delete ret.password;
         delete ret.inviteTokenHash;
         delete ret.inviteExpiresAt;
+        delete ret.failedLoginAttempts;
+        delete ret.lockUntil;
         return ret;
       },
     },

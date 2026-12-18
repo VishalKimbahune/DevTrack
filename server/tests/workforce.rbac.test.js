@@ -192,13 +192,13 @@ describe('Phase 1 RBAC, Workforce, Organization, Notifications & Dashboards', ()
       expect(employee.inviteTokenHash).toBeUndefined();
       expect(invitation.activationToken).toEqual(expect.any(String));
 
-      // Invited user cannot log in before activation
+      // Invited user cannot log in before activation (generic 401 prevents account-state enumeration)
       const preLogin = await request(app).post('/api/auth/login').send({
         email: 'margaret@devtrack.test',
         password: 'AnyPassword123!',
       });
-      expect(preLogin.statusCode).toBe(403);
-      expect(preLogin.body.error.code).toBe('ACCOUNT_NOT_ACTIVATED');
+      expect(preLogin.statusCode).toBe(401);
+      expect(preLogin.body.error.code).toBe('INVALID_CREDENTIALS');
 
       // Activate account with token
       const activateRes = await request(app).post('/api/auth/activate').send({

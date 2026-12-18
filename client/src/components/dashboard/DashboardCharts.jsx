@@ -23,9 +23,11 @@ export default function DashboardCharts({ tasksByStatus, tasksByPriority, projec
         <TaskDistribution tasksByStatus={tasksByStatus} tasksByPriority={tasksByPriority} />
       </div>
 
-      <section className="bg-surface border border-border rounded-lg p-5 shadow-card space-y-4">
+      <section className="bg-surface border border-border rounded-xl p-5 shadow-card space-y-4">
         <div>
-          <h2 className="text-[15px] font-semibold text-ink">Project Portfolio Status</h2>
+          <h2 className="text-[15px] font-semibold tracking-[-0.01em] text-ink">
+            Project Portfolio Status
+          </h2>
           <p className="text-xs text-ink-secondary mt-0.5">
             Portfolio distribution ({totalProjects} total)
           </p>
@@ -40,7 +42,7 @@ export default function DashboardCharts({ tasksByStatus, tasksByPriority, projec
                 r={radius}
                 fill="none"
                 stroke="rgb(var(--color-subtle))"
-                strokeWidth="10"
+                strokeWidth="9"
               />
               {totalProjects > 0 &&
                 PROJECT_STATUS_ROWS.map((row) => {
@@ -57,7 +59,7 @@ export default function DashboardCharts({ tasksByStatus, tasksByPriority, projec
                       r={radius}
                       fill="none"
                       stroke={row.color}
-                      strokeWidth="10"
+                      strokeWidth="9"
                       strokeDasharray={`${segLength} ${circumference}`}
                       strokeDashoffset={offset}
                     />

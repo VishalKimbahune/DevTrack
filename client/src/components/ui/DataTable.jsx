@@ -79,11 +79,11 @@ export default function DataTable({
   }
 
   return (
-    <div className="bg-surface border border-border rounded-lg shadow-card overflow-hidden">
+    <div className="bg-surface border border-border rounded-lg shadow-xs overflow-hidden">
       <div className="overflow-x-auto">
         <table aria-label={ariaLabel} className="w-full text-left border-collapse">
           <thead>
-            <tr className="border-b border-border bg-subtle/60 text-[11px] font-semibold uppercase tracking-wider text-ink-secondary">
+            <tr className="border-b border-border bg-subtle/70 text-[11.5px] font-semibold uppercase tracking-wider text-ink-secondary">
               {columns.map((col) => {
                 const alignClass =
                   col.align === 'right'
@@ -99,16 +99,16 @@ export default function DataTable({
                       <button
                         type="button"
                         onClick={() => handleSort(col)}
-                        className={`inline-flex items-center gap-1 font-semibold uppercase tracking-wider hover:text-ink transition-colors ${
+                        className={`inline-flex items-center gap-1 font-semibold uppercase tracking-wider hover:text-ink transition-colors duration-150 ${
                           col.align === 'right' ? 'flex-row-reverse' : ''
                         }`}
                       >
                         <span>{col.label}</span>
                         {isSorted ? (
                           sortState.direction === 'asc' ? (
-                            <ArrowUp className="h-3 w-3 text-primary" aria-hidden="true" />
+                            <ArrowUp className="h-3 w-3 text-primary-ink" aria-hidden="true" />
                           ) : (
-                            <ArrowDown className="h-3 w-3 text-primary" aria-hidden="true" />
+                            <ArrowDown className="h-3 w-3 text-primary-ink" aria-hidden="true" />
                           )
                         ) : (
                           <ArrowUpDown className="h-3 w-3 opacity-50" aria-hidden="true" />
@@ -128,7 +128,7 @@ export default function DataTable({
               <tr
                 key={getRowKey(row, idx)}
                 onClick={onRowClick ? () => onRowClick(row) : undefined}
-                className={`transition-colors hover:bg-hover/65 ${
+                className={`transition-colors duration-150 hover:bg-hover/80 ${
                   onRowClick ? 'cursor-pointer' : ''
                 }`}
               >
@@ -166,7 +166,7 @@ export default function DataTable({
               type="button"
               disabled={pagination.page <= 1}
               onClick={() => onPageChange(pagination.page - 1)}
-              className="inline-flex items-center gap-1 rounded border border-border bg-surface px-2.5 py-1 text-xs font-medium text-ink hover:bg-hover disabled:opacity-50"
+              className="inline-flex items-center gap-1 rounded-md border border-border bg-surface px-2.5 py-1 text-xs font-medium text-ink shadow-xs hover:bg-hover transition-colors duration-150 disabled:opacity-50"
             >
               <ChevronLeft className="h-3.5 w-3.5" aria-hidden="true" />
               <span>Previous</span>
@@ -175,7 +175,7 @@ export default function DataTable({
               type="button"
               disabled={pagination.page >= pagination.totalPages}
               onClick={() => onPageChange(pagination.page + 1)}
-              className="inline-flex items-center gap-1 rounded border border-border bg-surface px-2.5 py-1 text-xs font-medium text-ink hover:bg-hover disabled:opacity-50"
+              className="inline-flex items-center gap-1 rounded-md border border-border bg-surface px-2.5 py-1 text-xs font-medium text-ink shadow-xs hover:bg-hover transition-colors duration-150 disabled:opacity-50"
             >
               <span>Next</span>
               <ChevronRight className="h-3.5 w-3.5" aria-hidden="true" />

@@ -6,9 +6,9 @@ export function TableSkeleton({ rows = 5, columns = 5 }) {
   return (
     <div
       aria-label="Loading table"
-      className="bg-surface border border-border rounded-lg shadow-card overflow-hidden"
+      className="bg-surface border border-border rounded-lg shadow-xs overflow-hidden"
     >
-      <div className="border-b border-border bg-canvas/70 px-4 py-3 flex gap-4">
+      <div className="border-b border-border bg-subtle/60 px-4 py-3 flex gap-4">
         {Array.from({ length: columns }).map((_, idx) => (
           <SkeletonBlock key={idx} className="h-3 w-24" />
         ))}

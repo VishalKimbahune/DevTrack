@@ -1,6 +1,6 @@
-const path = require('path');
 const asyncHandler = require('../utils/asyncHandler');
 const { sendSuccess } = require('../utils/apiResponse');
+const { sanitizeFilenameForHeader } = require('../utils/filename');
 const documentService = require('../services/document.service');
 
 const listAccessibleDocuments = asyncHandler(async (req, res) => {
@@ -70,7 +70,7 @@ const downloadDocument = asyncHandler(async (req, res) => {
     });
   }
 
-  const safeName = path.basename(result.doc.originalFilename || 'document').replace(/"/g, '');
+  const safeName = sanitizeFilenameForHeader(result.doc.originalFilename, 'document');
   const disposition = inline ? 'inline' : 'attachment';
 
   res.setHeader('Content-Type', result.doc.mimeType);

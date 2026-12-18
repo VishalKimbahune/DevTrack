@@ -11,7 +11,7 @@ export default function DatePicker({
   return (
     <div className={containerClassName}>
       {label && (
-        <label htmlFor={id} className="block text-xs font-medium text-ink mb-1.5">
+        <label htmlFor={id} className="block text-[13px] font-medium text-ink-secondary mb-1.5">
           {label}
         </label>
       )}
@@ -24,10 +24,10 @@ export default function DatePicker({
           id={id}
           type="date"
           aria-invalid={error ? 'true' : undefined}
-          className={`w-full h-9 rounded-md border bg-surface pl-8 pr-3 text-[13.5px] text-ink focus:outline-none focus:ring-1 ${
+          className={`w-full h-9 rounded-lg border bg-surface pl-8 pr-3 text-[14px] leading-5 text-ink shadow-xs transition-[border-color,box-shadow] duration-150 focus:outline-none focus:ring-[3px] ${
             error
-              ? 'border-danger focus:border-danger focus:ring-danger'
-              : 'border-border focus:border-primary focus:ring-primary'
+              ? 'border-danger focus:border-danger focus:ring-danger/25'
+              : 'border-border focus:border-border-strong focus:ring-focus/35'
           } ${className}`}
           {...props}
         />

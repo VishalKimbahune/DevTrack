@@ -53,6 +53,12 @@ const uploadDocumentSchema = {
   }),
 };
 
+const projectIdParamSchema = {
+  params: z.object({
+    projectId: objectIdSchema,
+  }),
+};
+
 const documentIdParamSchema = {
   params: z.object({
     id: objectIdSchema,
@@ -62,6 +68,7 @@ const documentIdParamSchema = {
 module.exports = {
   listAccessibleDocumentsSchema,
   listProjectDocumentsSchema,
+  projectIdParamSchema,
   uploadDocumentSchema,
   documentIdParamSchema,
 };

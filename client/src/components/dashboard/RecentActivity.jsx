@@ -22,16 +22,16 @@ const ENTITY_ICONS = {
 
 export default function RecentActivity({ activities = [] }) {
   return (
-    <section className="bg-surface border border-border rounded-lg p-5 shadow-card space-y-4">
+    <section className="bg-surface border border-border rounded-xl p-5 shadow-card space-y-4">
       <div>
-        <h2 className="text-[15px] font-semibold text-ink">Recent Activity</h2>
+        <h2 className="text-[15px] font-semibold tracking-[-0.01em] text-ink">Recent Activity</h2>
         <p className="text-xs text-ink-secondary mt-0.5">
           Latest updates across your accessible projects
         </p>
       </div>
 
       {activities.length === 0 ? (
-        <div className="border border-dashed border-border rounded-md p-6 text-center bg-subtle/40">
+        <div className="border border-dashed border-border rounded-lg p-6 text-center bg-subtle/40">
           <ActivityIcon className="h-5 w-5 text-ink-muted mx-auto" aria-hidden="true" />
           <p className="mt-2 text-sm font-medium text-ink">No recent activity</p>
           <p className="mt-1 text-xs text-ink-secondary">
@@ -45,9 +45,9 @@ export default function RecentActivity({ activities = [] }) {
             return (
               <li
                 key={activity.id}
-                className="flex items-start gap-3 pb-3 border-b border-border last:border-b-0 last:pb-0"
+                className="flex items-start gap-3 pb-3 border-b border-border/80 last:border-b-0 last:pb-0"
               >
-                <div className="h-7 w-7 rounded-md bg-primary-soft text-primary flex items-center justify-center shrink-0 mt-0.5">
+                <div className="h-7 w-7 rounded-lg bg-primary-soft border border-primary/15 text-primary-ink flex items-center justify-center shrink-0 mt-0.5">
                   <Icon className="h-3.5 w-3.5" aria-hidden="true" />
                 </div>
 

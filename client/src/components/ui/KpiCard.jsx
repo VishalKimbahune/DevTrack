@@ -4,7 +4,7 @@ const TONE_META = {
   blue: {
     bar: 'bg-primary',
     dot: 'bg-primary',
-    iconBg: 'bg-primary-soft text-primary',
+    iconBg: 'bg-primary-soft text-primary-ink',
   },
   teal: {
     bar: 'bg-teal',
@@ -40,8 +40,8 @@ export default function KpiCard({
 
   const content = (
     <div
-      className={`h-full bg-surface border border-border rounded-lg p-4 shadow-card flex flex-col justify-between transition-colors ${
-        to ? 'hover:border-primary/50 hover:bg-hover/30' : ''
+      className={`h-full bg-surface border border-border rounded-lg p-4 shadow-xs flex flex-col justify-between transition-[border-color,background-color] duration-150 ${
+        to ? 'hover:border-border-strong hover:bg-hover/40' : ''
       }`}
     >
       <div className="flex items-start justify-between gap-2.5">
@@ -65,7 +65,7 @@ export default function KpiCard({
       </div>
 
       {helper && (
-        <p className="mt-2.5 pt-2 border-t border-border/70 text-[11.5px] text-ink-secondary leading-snug">
+        <p className="mt-2.5 pt-2 border-t border-border/80 text-[11.5px] text-ink-secondary leading-snug">
           {helper}
         </p>
       )}
@@ -75,7 +75,7 @@ export default function KpiCard({
   return to ? (
     <Link
       to={to}
-      className="block h-full rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+      className="block h-full rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus"
     >
       {content}
     </Link>

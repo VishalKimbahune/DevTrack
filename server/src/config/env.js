@@ -3,13 +3,22 @@ const path = require('path');
 
 dotenv.config({ path: path.resolve(__dirname, '../../.env') });
 
+const nodeEnv = process.env.NODE_ENV || 'development';
+const rawClientOrigin = (process.env.CLIENT_URL || process.env.CLIENT_ORIGIN || '').trim();
+
 const env = {
-  nodeEnv: process.env.NODE_ENV || 'development',
+  nodeEnv,
   port: parseInt(process.env.PORT || '5000', 10),
   mongodbUri: process.env.MONGODB_URI || '',
   jwtSecret: process.env.JWT_SECRET || '',
   jwtExpiresIn: process.env.JWT_EXPIRES_IN || '7d',
-  clientOrigin: process.env.CLIENT_URL || process.env.CLIENT_ORIGIN || 'http://localhost:5173',
+  clientOrigin:
+    rawClientOrigin ||
+    (nodeEnv === 'production' ? '' : 'http://localhost:5173,http://localhost:5174'),
+  authRateLimitWindowMs: parseInt(process.env.AUTH_RATE_LIMIT_WINDOW_MS || String(15 * 60 * 1000), 10),
+  authRateLimitMax: parseInt(process.env.AUTH_RATE_LIMIT_MAX || '20', 10),
+  loginMaxFailedAttempts: parseInt(process.env.LOGIN_MAX_FAILED_ATTEMPTS || '5', 10),
+  loginLockoutMs: parseInt(process.env.LOGIN_LOCKOUT_MS || String(15 * 60 * 1000), 10),
   bootstrapManagerEmail: (process.env.BOOTSTRAP_MANAGER_EMAIL || '').trim().toLowerCase(),
   storageProvider: (process.env.STORAGE_PROVIDER || 'local').trim().toLowerCase(),
   localUploadDir: process.env.LOCAL_UPLOAD_DIR || '',
@@ -23,10 +32,18 @@ const env = {
 };
 
 function validateRequiredEnv() {
+  const currentNodeEnv = process.env.NODE_ENV || env.nodeEnv;
   const required = ['mongodbUri', 'jwtSecret'];
   const missing = required.filter((key) => !env[key]);
 
-  if (missing.length > 0 && env.nodeEnv !== 'test') {
+  if (currentNodeEnv === 'production') {
+    const prodOrigin = (process.env.CLIENT_URL || process.env.CLIENT_ORIGIN || '').trim();
+    if (!prodOrigin) {
+      missing.push('CLIENT_URL (or CLIENT_ORIGIN)');
+    }
+  }
+
+  if (missing.length > 0 && currentNodeEnv !== 'test') {
     throw new Error(`Missing required environment variables: ${missing.join(', ')}`);
   }
 }

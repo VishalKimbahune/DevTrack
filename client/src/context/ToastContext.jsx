@@ -15,7 +15,7 @@ const VARIANT_STYLE = {
 const VARIANT_ICON = {
   success: <CheckCircle2 className="h-4 w-4 text-teal shrink-0" aria-hidden="true" />,
   error: <AlertCircle className="h-4 w-4 text-danger shrink-0" aria-hidden="true" />,
-  info: <Info className="h-4 w-4 text-primary shrink-0" aria-hidden="true" />,
+  info: <Info className="h-4 w-4 text-primary-ink shrink-0" aria-hidden="true" />,
 };
 
 export function ToastProvider({ children }) {

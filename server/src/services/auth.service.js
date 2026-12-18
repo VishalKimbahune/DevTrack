@@ -76,27 +76,62 @@ async function registerUser({ name, email, password }) {
 
 async function loginUser({ email, password }) {
   const normalizedEmail = email.trim().toLowerCase();
+  const maxFailedAttempts = Math.max(
+    1,
+    Number(process.env.LOGIN_MAX_FAILED_ATTEMPTS || env.loginMaxFailedAttempts || 5)
+  );
+  const lockoutMs = Math.max(
+    1000,
+    Number(process.env.LOGIN_LOCKOUT_MS || env.loginLockoutMs || 15 * 60 * 1000)
+  );
 
-  const user = await User.findOne({ email: normalizedEmail }).select('+password');
+  const user = await User.findOne({ email: normalizedEmail }).select(
+    '+password +failedLoginAttempts +lockUntil'
+  );
   if (!user) {
     throw new AppError('Invalid email or password', 401, 'INVALID_CREDENTIALS');
   }
 
-  if (user.accountStatus === 'invited') {
+  // Avoid disclosing invited/unactivated accounts before credentials can be verified
+  if (user.accountStatus === 'invited' || !user.password) {
+    throw new AppError('Invalid email or password', 401, 'INVALID_CREDENTIALS');
+  }
+
+  if (user.lockUntil && user.lockUntil.getTime() > Date.now()) {
     throw new AppError(
-      'Your account has not been activated yet. Use your invitation link to set a password.',
-      403,
-      'ACCOUNT_NOT_ACTIVATED'
+      'Too many failed login attempts. Please try again later.',
+      429,
+      'ACCOUNT_LOCKED'
     );
+  }
+
+  const isPasswordValid = await user.comparePassword(password);
+  if (!isPasswordValid) {
+    const nextAttempts = (user.failedLoginAttempts || 0) + 1;
+    user.failedLoginAttempts = nextAttempts;
+
+    if (nextAttempts >= maxFailedAttempts) {
+      user.lockUntil = new Date(Date.now() + lockoutMs);
+      await user.save({ validateBeforeSave: false });
+      throw new AppError(
+        'Too many failed login attempts. Please try again later.',
+        429,
+        'ACCOUNT_LOCKED'
+      );
+    }
+
+    await user.save({ validateBeforeSave: false });
+    throw new AppError('Invalid email or password', 401, 'INVALID_CREDENTIALS');
   }
 
   if (user.accountStatus === 'inactive' || user.employmentStatus === 'inactive') {
     throw new AppError('Your account is inactive. Please contact a manager.', 403, 'ACCOUNT_INACTIVE');
   }
 
-  const isPasswordValid = await user.comparePassword(password);
-  if (!isPasswordValid) {
-    throw new AppError('Invalid email or password', 401, 'INVALID_CREDENTIALS');
+  if ((user.failedLoginAttempts || 0) > 0 || user.lockUntil) {
+    user.failedLoginAttempts = 0;
+    user.lockUntil = null;
+    await user.save({ validateBeforeSave: false });
   }
 
   const token = generateToken(user);
