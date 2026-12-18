@@ -286,15 +286,21 @@ npm run build          # Builds frontend into client/dist
 
 ## AI Development Experience (Code0 Review Workflow)
 
-During development and hardening, **Code0** was used as an independent read-only review and verification assistant alongside implementation, keeping reviews grounded in actual source lines and automated test output before making changes.
+During DevTrack development, **Code0** was used as an independent AI-powered code review and verification assistant alongside the primary development environment. It helped analyze source code, identify potential bugs, review architecture, investigate UI inconsistencies, audit security, and evaluate implementation quality before changes were accepted.
 
-Representative review tasks performed with Code0:
-1. **File Upload & Document Download IDOR Audit**: Traced Multer middleware, `document.controller.js`, `document.service.js`, `storage.service.js`, and `project.service.js` to confirm magic-byte/MIME/size checks existed before `saveFile()` (avoiding duplicate validation) and confirm no IDOR existed before `getSignedDownloadUrl()`, while catching upload middleware ordering and CRLF header stripping.
-2. **CORS Configuration Audit**: Inspected `server/src/app.js` and `env.js` to document exact behavior for allowed, disallowed, missing, and development origins, then drafted production fail-fast validation.
-3. **Authentication Security & Enumeration Review**: Reviewed `auth.routes.js`, `auth.service.js`, and `User.model.js` to plan IP rate limiting, account-aware lockout, and generic `401` responses for invited/inactive accounts without breaking activation or `GET /api/auth/me`.
-4. **Final GitHub Submission Read-Only Audit**: Verified branch, remote, `.gitignore`, tracked `.env`/upload exclusions, uncommitted changes, and README accuracy prior to staging.
+**Key areas where Code0 was used:**
 
----
+1. **Architecture & Code Quality:** Reviewed MERN architecture, API structure, controllers, services, database models, and frontend-backend integration.
+2. **UI/UX Review:** Investigated design inconsistencies, CSS issues, theme tokens, responsive layouts, and component styling.
+3. **Security Audits:** Reviewed JWT authentication, RBAC, CORS configuration, API authorization, rate limiting, and account enumeration risks.
+4. **File Security & IDOR:** Audited document uploads, MIME and magic-byte validation, Multer middleware ordering, filename sanitization, and download authorization.
+5. **Backend & Database Review:** Examined API workflows, Mongoose models, data validation, business logic, and cascading operations.
+6. **Testing & Debugging:** Analyzed Jest, Supertest, and Vitest results, investigated failures, and reviewed regression risks.
+7. **GitHub Readiness:** Audited Git status, environment files, `.gitignore`, potential secret exposure, README accuracy, and submission readiness.
+
+**Workflow:** Implement → Independent Code0 Review → Investigate Findings → Apply Relevant Fixes → Run Tests → Verify.
+
+Code0 was primarily used in read-only mode. Its findings were checked against actual source code and test results before implementation, helping avoid unnecessary changes and improve DevTrack's code quality, security, and reliability.
 
 ## Known Limitations & Future Improvements
 
