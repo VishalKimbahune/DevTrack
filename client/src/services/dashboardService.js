@@ -25,6 +25,16 @@ export async function getDashboardActivity() {
   return response.data.data.activities;
 }
 
+export async function getManagerDashboard() {
+  const response = await api.get('/dashboard/manager');
+  return response.data.data;
+}
+
+export async function getEmployeeDashboard() {
+  const response = await api.get('/dashboard/employee');
+  return response.data.data;
+}
+
 export async function getAllDashboardData() {
   const [overview, projectsData, tasksData, issuesData, activities] = await Promise.all([
     getDashboardOverview(),

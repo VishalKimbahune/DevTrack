@@ -40,6 +40,14 @@ const authenticate = asyncHandler(async (req, _res, next) => {
     throw new AppError('Authenticated user no longer exists', 401, 'INVALID_TOKEN');
   }
 
+  if (user.accountStatus === 'invited') {
+    throw new AppError('Account activation is required before accessing DevTrack', 403, 'ACCOUNT_NOT_ACTIVATED');
+  }
+
+  if (user.accountStatus === 'inactive' || user.employmentStatus === 'inactive') {
+    throw new AppError('Your account is inactive. Please contact a manager.', 403, 'ACCOUNT_INACTIVE');
+  }
+
   req.user = user.toSafeObject();
   return next();
 });
@@ -62,7 +70,10 @@ function authorize(...allowedRoles) {
   };
 }
 
+const requireManager = authorize('MANAGER');
+
 module.exports = {
   authenticate,
   authorize,
+  requireManager,
 };

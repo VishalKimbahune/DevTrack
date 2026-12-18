@@ -20,13 +20,22 @@ vi.mock('../services/dashboardService', () => ({
   getDashboardIssues: vi.fn(),
   getDashboardActivity: vi.fn(),
   getAllDashboardData: vi.fn(),
+  getManagerDashboard: vi.fn(),
+  getEmployeeDashboard: vi.fn(),
 }));
 
 const mockUser = {
   id: 'user-1',
   name: 'Ada Lovelace',
   email: 'ada@devtrack.test',
-  role: 'user',
+  role: 'EMPLOYEE',
+};
+
+const mockManager = {
+  id: 'user-mgr',
+  name: 'Grace Hopper',
+  email: 'grace@devtrack.test',
+  role: 'MANAGER',
 };
 
 const populatedDashboard = {
@@ -152,6 +161,62 @@ describe('Frontend Dashboard & Analytics Flow', () => {
     vi.clearAllMocks();
     window.localStorage.setItem('devtrack_token', 'valid-token');
     authService.fetchCurrentUser.mockResolvedValue(mockUser);
+    dashboardService.getEmployeeDashboard.mockResolvedValue({
+      metrics: {
+        assignedTasksCount: 2,
+        unreadNotificationsCount: 1,
+        todayLoggedHours: 2.5,
+        weeklyLoggedHours: 14,
+        timesheetSubmissionStatus: 'submitted',
+      },
+      assignedMilestones: [
+        {
+          id: 'ms-1',
+          name: 'Beta Release',
+          dueDate: '2026-12-28T00:00:00.000Z',
+          status: 'in-progress',
+        },
+      ],
+      personalOpenBlockers: [],
+    });
+    dashboardService.getManagerDashboard.mockResolvedValue({
+      metrics: {
+        totalEmployees: 8,
+        activeEmployees: 7,
+        activeProjects: 2,
+        projectsAtRisk: 1,
+        completedTasks: 6,
+        overdueTasks: 1,
+        openCriticalIssues: 1,
+        pendingTimesheetApprovals: 3,
+        totalApprovedHours: 64,
+        upcomingMilestonesCount: 2,
+        overdueMilestonesCount: 1,
+        openCriticalRisks: 2,
+        unresolvedBlockers: 1,
+      },
+      teamWorkingHoursSummary: [
+        { id: 'user-1', name: 'Ada Lovelace', approvedHours: 40, timesheetCount: 1 },
+      ],
+      upcomingMilestones: [
+        {
+          id: 'ms-1',
+          name: 'Phase 2 Launch',
+          dueDate: '2026-12-28T00:00:00.000Z',
+          status: 'in-progress',
+          project: { id: 'proj-1', name: 'Core Platform' },
+        },
+      ],
+      departmentWorkload: [
+        { id: 'dept-1', name: 'Engineering', employeeCount: 5, openTasksCount: 12 },
+      ],
+      employeeWorkload: [
+        { id: 'user-1', name: 'Ada Lovelace', designation: 'Backend Engineer', role: 'EMPLOYEE', openTasks: 3, completedTasks: 6 },
+      ],
+      projectHealth: [
+        { id: 'proj-1', name: 'Core Platform', overdueTasks: 1, openCriticalIssues: 1, progressPercentage: 60 },
+      ],
+    });
     window.history.pushState({}, '', '/dashboard');
   });
 
@@ -208,6 +273,7 @@ describe('Frontend Dashboard & Analytics Flow', () => {
 
     await waitFor(() => {
       expect(screen.getByLabelText('Loading dashboard')).toBeInTheDocument();
+      expect(dashboardService.getAllDashboardData).toHaveBeenCalled();
     });
 
     resolveInitial(emptyDashboard);
@@ -234,5 +300,32 @@ describe('Frontend Dashboard & Analytics Flow', () => {
     await waitFor(() => {
       expect(screen.getByText('Session refresh race condition')).toBeInTheDocument();
     });
+  });
+
+  it('renders manager workforce widgets when authenticated as a MANAGER', async () => {
+    authService.fetchCurrentUser.mockResolvedValue(mockManager);
+    dashboardService.getAllDashboardData.mockResolvedValue(populatedDashboard);
+
+    render(<App />);
+
+    await waitFor(() => {
+      expect(screen.getByText('Total Employees')).toBeInTheDocument();
+    });
+
+    expect(screen.getByText('7 active workforce')).toBeInTheDocument();
+    expect(screen.getByText('1 projects at risk')).toBeInTheDocument();
+    expect(screen.getByText('Department Workload')).toBeInTheDocument();
+    expect(screen.getByText('Engineering')).toBeInTheDocument();
+    expect(screen.getByText('12 open tasks')).toBeInTheDocument();
+    expect(screen.getByText('Employee Workload')).toBeInTheDocument();
+    expect(screen.getByText('Project Health')).toBeInTheDocument();
+    expect(screen.getByText('Pending Approvals')).toBeInTheDocument();
+    expect(screen.getByText('64h approved overall')).toBeInTheDocument();
+    expect(screen.getByText('Team Working Hours')).toBeInTheDocument();
+    expect(screen.getByText('40h approved')).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Upcoming Milestones' })).toBeInTheDocument();
+    expect(screen.getByText('Phase 2 Launch')).toBeInTheDocument();
+    expect(screen.getByText('Critical Risks')).toBeInTheDocument();
+    expect(screen.getByText('Unresolved Blockers')).toBeInTheDocument();
   });
 });

@@ -1,5 +1,7 @@
-import { useState } from 'react';
-import { Calendar, Pencil, Trash2, User as UserIcon, X } from 'lucide-react';
+import { useEffect, useState } from 'react';
+import { Calendar, FileText, Pencil, Trash2, User as UserIcon, X } from 'lucide-react';
+import { Link } from 'react-router-dom';
+import { listProjectDocuments } from '../../services/documentService';
 import { formatProjectDate } from '../projects/projectMeta';
 import {
   getProjectParticipants,
@@ -11,6 +13,7 @@ export default function TaskDetails({
   task,
   project,
   currentUserId,
+  isManager = false,
   onClose,
   onEdit,
   onDelete,
@@ -19,14 +22,26 @@ export default function TaskDetails({
   isUpdating,
 }) {
   const [isConfirmingDelete, setIsConfirmingDelete] = useState(false);
+  const [attachments, setAttachments] = useState([]);
+
+  const projectId = project?.id || project?._id;
+  useEffect(() => {
+    if (!projectId || !task?.id) return;
+    listProjectDocuments(projectId, { relatedTask: task.id })
+      .then((res) => setAttachments(res.documents || []))
+      .catch(() => {});
+  }, [projectId, task?.id]);
 
   const participants = getProjectParticipants(project);
-  const ownerId = project?.owner?.id || project?.owner?._id;
-  const creatorId = task.createdBy?.id || task.createdBy?._id;
-  const canDelete = Boolean(
-    currentUserId && (currentUserId === ownerId || currentUserId === creatorId)
-  );
+  const canDelete = Boolean(isManager);
   const currentAssigneeId = task.assignee?.id || task.assignee?._id || '';
+  const createdById = task.createdBy?.id || task.createdBy?._id || '';
+  const canModifyTask = Boolean(
+    isManager ||
+      (currentUserId &&
+        (currentAssigneeId === currentUserId ||
+          (!currentAssigneeId && createdById === currentUserId)))
+  );
 
   return (
     <div
@@ -77,7 +92,7 @@ export default function TaskDetails({
               <select
                 id="details-task-status"
                 value={task.status}
-                disabled={isUpdating}
+                disabled={isUpdating || !canModifyTask}
                 onChange={(e) => onStatusChange(task.id, e.target.value)}
                 className="w-full rounded-md border border-border bg-surface px-3 py-2 text-sm text-ink focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary disabled:opacity-60"
               >
@@ -99,7 +114,7 @@ export default function TaskDetails({
               <select
                 id="details-task-assignee"
                 value={currentAssigneeId}
-                disabled={isUpdating}
+                disabled={isUpdating || !isManager}
                 onChange={(e) => onAssignChange(task.id, e.target.value || null)}
                 className="w-full rounded-md border border-border bg-surface px-3 py-2 text-sm text-ink focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary disabled:opacity-60"
               >
@@ -132,6 +147,32 @@ export default function TaskDetails({
                 {task.createdBy?.name || 'Unknown'}
               </span>
             </div>
+          </div>
+
+          <div className="pt-3 border-t border-border space-y-2">
+            <div className="flex items-center justify-between">
+              <span className="inline-flex items-center gap-1.5 text-xs font-medium text-ink-secondary">
+                <FileText className="h-3.5 w-3.5 text-primary" aria-hidden="true" />
+                Attachments ({attachments.length})
+              </span>
+              {projectId && (
+                <Link
+                  to={`/projects/${projectId}/documents`}
+                  className="text-xs font-medium text-primary hover:underline"
+                >
+                  Open project docs
+                </Link>
+              )}
+            </div>
+            {attachments.length > 0 && (
+              <ul className="space-y-1 text-xs text-ink">
+                {attachments.map((doc) => (
+                  <li key={doc.id} className="truncate">
+                    • {doc.name} ({doc.originalFilename})
+                  </li>
+                ))}
+              </ul>
+            )}
           </div>
 
           <div className="pt-4 border-t border-border flex items-center justify-between gap-3">
@@ -169,14 +210,16 @@ export default function TaskDetails({
                 ))}
             </div>
 
-            <button
-              type="button"
-              onClick={() => onEdit(task)}
-              className="inline-flex items-center gap-1.5 rounded-md border border-border bg-surface px-3.5 py-1.5 text-sm font-medium text-ink hover:bg-canvas transition-colors"
-            >
-              <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
-              <span>Edit task</span>
-            </button>
+            {canModifyTask && (
+              <button
+                type="button"
+                onClick={() => onEdit(task)}
+                className="inline-flex items-center gap-1.5 rounded-md border border-border bg-surface px-3.5 py-1.5 text-sm font-medium text-ink hover:bg-canvas transition-colors"
+              >
+                <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
+                <span>Edit task</span>
+              </button>
+            )}
           </div>
         </div>
       </div>

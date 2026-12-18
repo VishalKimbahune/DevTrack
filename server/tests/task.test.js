@@ -44,21 +44,25 @@ describe('Tasks API Integration Tests', () => {
       name: 'Owner Dev',
       email: 'owner@devtrack.test',
       password: 'Password123!',
+      role: 'MANAGER',
     });
     memberUser = await User.create({
       name: 'Member One',
       email: 'member1@devtrack.test',
       password: 'Password123!',
+      role: 'EMPLOYEE',
     });
     secondMemberUser = await User.create({
       name: 'Member Two',
       email: 'member2@devtrack.test',
       password: 'Password123!',
+      role: 'EMPLOYEE',
     });
     outsiderUser = await User.create({
       name: 'Outsider Dev',
       email: 'outsider@devtrack.test',
       password: 'Password123!',
+      role: 'MANAGER',
     });
 
     ownerToken = signUserToken(ownerUser);
@@ -93,10 +97,10 @@ describe('Tasks API Integration Tests', () => {
   });
 
   describe('POST /api/projects/:projectId/tasks', () => {
-    test('creates a task for a valid project member and populates safe user fields', async () => {
+    test('creates a task for a manager and populates safe user fields', async () => {
       const res = await request(app)
         .post(`/api/projects/${projectA._id}/tasks`)
-        .set('Authorization', `Bearer ${memberToken}`)
+        .set('Authorization', `Bearer ${ownerToken}`)
         .send({
           title: 'Implement OAuth callback handler',
           description: 'Handle token exchange and error redirects',
@@ -115,8 +119,8 @@ describe('Tasks API Integration Tests', () => {
           status: 'todo',
           priority: 'high',
           createdBy: expect.objectContaining({
-            id: memberUser._id.toString(),
-            email: 'member1@devtrack.test',
+            id: ownerUser._id.toString(),
+            email: 'owner@devtrack.test',
           }),
           assignee: expect.objectContaining({
             id: secondMemberUser._id.toString(),
@@ -297,10 +301,10 @@ describe('Tasks API Integration Tests', () => {
       expect(crossProjectRes.body.error.code).toBe('FORBIDDEN');
     });
 
-    test('allows authorized project members to update task details and rejects invalid assignee', async () => {
+    test('allows manager or assigned employee to update task details and rejects invalid assignee', async () => {
       const updateRes = await request(app)
         .patch(`/api/tasks/${task._id}`)
-        .set('Authorization', `Bearer ${secondMemberToken}`)
+        .set('Authorization', `Bearer ${memberToken}`)
         .send({
           title: 'Refactor Zod validators',
           priority: 'urgent',
@@ -309,6 +313,12 @@ describe('Tasks API Integration Tests', () => {
       expect(updateRes.statusCode).toBe(200);
       expect(updateRes.body.data.task.title).toBe('Refactor Zod validators');
       expect(updateRes.body.data.task.priority).toBe('urgent');
+
+      const unassignedMemberUpdate = await request(app)
+        .patch(`/api/tasks/${task._id}`)
+        .set('Authorization', `Bearer ${secondMemberToken}`)
+        .send({ priority: 'low' });
+      expect(unassignedMemberUpdate.statusCode).toBe(403);
 
       const badAssignRes = await request(app)
         .patch(`/api/tasks/${task._id}`)
@@ -322,7 +332,7 @@ describe('Tasks API Integration Tests', () => {
     test('updates task status via dedicated endpoint and validates allowed values', async () => {
       const res = await request(app)
         .patch(`/api/tasks/${task._id}/status`)
-        .set('Authorization', `Bearer ${secondMemberToken}`)
+        .set('Authorization', `Bearer ${memberToken}`)
         .send({ status: 'in-review' });
 
       expect(res.statusCode).toBe(200);
@@ -346,9 +356,15 @@ describe('Tasks API Integration Tests', () => {
       expect(assignRes.statusCode).toBe(200);
       expect(assignRes.body.data.task.assignee.id).toBe(secondMemberUser._id.toString());
 
-      const unassignRes = await request(app)
+      const employeeAssignRes = await request(app)
         .patch(`/api/tasks/${task._id}/assign`)
         .set('Authorization', `Bearer ${memberToken}`)
+        .send({ assignee: null });
+      expect(employeeAssignRes.statusCode).toBe(403);
+
+      const unassignRes = await request(app)
+        .patch(`/api/tasks/${task._id}/assign`)
+        .set('Authorization', `Bearer ${ownerToken}`)
         .send({ assignee: null });
 
       expect(unassignRes.statusCode).toBe(200);
@@ -363,30 +379,16 @@ describe('Tasks API Integration Tests', () => {
       expect(invalidAssignRes.body.error.code).toBe('INVALID_ASSIGNEE');
     });
 
-    test('restricts task deletion to project owner or task creator', async () => {
-      const secondMemberDelete = await request(app)
-        .delete(`/api/tasks/${task._id}`)
-        .set('Authorization', `Bearer ${secondMemberToken}`);
-
-      expect(secondMemberDelete.statusCode).toBe(403);
-      expect(secondMemberDelete.body.error.code).toBe('FORBIDDEN');
-
-      // Task creator can delete
-      const creatorDelete = await request(app)
+    test('restricts task deletion to manager', async () => {
+      const memberDelete = await request(app)
         .delete(`/api/tasks/${task._id}`)
         .set('Authorization', `Bearer ${memberToken}`);
 
-      expect(creatorDelete.statusCode).toBe(200);
-
-      // Project owner can delete tasks created by other members
-      const anotherTask = await Task.create({
-        title: 'Owner cleanup task',
-        project: projectA._id,
-        createdBy: memberUser._id,
-      });
+      expect(memberDelete.statusCode).toBe(403);
+      expect(memberDelete.body.error.code).toBe('FORBIDDEN');
 
       const ownerDelete = await request(app)
-        .delete(`/api/tasks/${anotherTask._id}`)
+        .delete(`/api/tasks/${task._id}`)
         .set('Authorization', `Bearer ${ownerToken}`);
 
       expect(ownerDelete.statusCode).toBe(200);

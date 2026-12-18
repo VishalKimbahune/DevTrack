@@ -22,6 +22,16 @@ const login = asyncHandler(async (req, res) => {
   });
 });
 
+const activate = asyncHandler(async (req, res) => {
+  const result = await authService.activateAccount(req.body);
+
+  return sendSuccess(res, {
+    statusCode: 200,
+    message: 'Account activated successfully',
+    data: result,
+  });
+});
+
 const getMe = asyncHandler(async (req, res) => {
   const user = await authService.getCurrentUser(req.user.id);
 
@@ -35,5 +45,6 @@ const getMe = asyncHandler(async (req, res) => {
 module.exports = {
   register,
   login,
+  activate,
   getMe,
 };

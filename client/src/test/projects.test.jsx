@@ -27,7 +27,7 @@ const mockOwner = {
   id: 'user-owner',
   name: 'Owner Dev',
   email: 'owner@devtrack.test',
-  role: 'user',
+  role: 'MANAGER',
 };
 
 const sampleProject = {
@@ -41,7 +41,7 @@ const sampleProject = {
       id: 'user-member',
       name: 'Member Dev',
       email: 'member@devtrack.test',
-      role: 'user',
+      role: 'EMPLOYEE',
     },
   ],
   startDate: '2026-12-01T00:00:00.000Z',
@@ -178,7 +178,7 @@ describe('Frontend Project Management Flow', () => {
       ...sampleProject,
       members: [
         ...sampleProject.members,
-        { id: 'user-3', name: 'New Dev', email: 'new@devtrack.test', role: 'user' },
+        { id: 'user-3', name: 'New Dev', email: 'new@devtrack.test', role: 'EMPLOYEE' },
       ],
     });
 
@@ -208,7 +208,7 @@ describe('Frontend Project Management Flow', () => {
       id: 'user-member',
       name: 'Member Dev',
       email: 'member@devtrack.test',
-      role: 'user',
+      role: 'EMPLOYEE',
     });
 
     render(<App />);

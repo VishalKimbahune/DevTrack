@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { AlertCircle, Loader2, X } from 'lucide-react';
+import useAuth from '../../hooks/useAuth';
 import { getApiErrorMessage } from '../../services/authService';
 import { toDateInputValue } from '../projects/projectMeta';
 import { getProjectParticipants } from '../tasks/taskMeta';
@@ -10,6 +11,7 @@ import {
 } from './issueMeta';
 
 export default function IssueForm({ project, initialIssue = null, onSubmit, onClose }) {
+  const { isManager } = useAuth();
   const isEditing = Boolean(initialIssue);
   const participants = getProjectParticipants(project);
 
@@ -62,10 +64,14 @@ export default function IssueForm({ project, initialIssue = null, onSubmit, onCl
       description: description.trim(),
       type,
       severity,
-      status,
-      assignee: assignee || null,
       dueDate: dueDate || null,
     };
+    if (isManager) {
+      payload.status = status;
+      payload.assignee = assignee || null;
+    } else if (!isEditing || status !== initialIssue?.status) {
+      payload.status = status;
+    }
 
     setIsSubmitting(true);
     try {
@@ -203,7 +209,15 @@ export default function IssueForm({ project, initialIssue = null, onSubmit, onCl
                 className="w-full rounded-md border border-border bg-surface px-3 py-2 text-sm text-ink focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary"
               >
                 {ISSUE_STATUS_OPTIONS.map((opt) => (
-                  <option key={opt.value} value={opt.value}>
+                  <option
+                    key={opt.value}
+                    value={opt.value}
+                    disabled={
+                      !isManager &&
+                      ['resolved', 'closed'].includes(opt.value) &&
+                      status !== opt.value
+                    }
+                  >
                     {opt.label}
                   </option>
                 ))}
@@ -215,13 +229,17 @@ export default function IssueForm({ project, initialIssue = null, onSubmit, onCl
             <div>
               <label htmlFor="issue-assignee" className="block text-sm font-medium text-ink mb-1.5">
                 Assignee
+                {!isManager && (
+                  <span className="ml-1 text-xs font-normal text-ink-secondary">(Manager only)</span>
+                )}
               </label>
               <select
                 id="issue-assignee"
                 name="assignee"
                 value={assignee}
+                disabled={!isManager}
                 onChange={(e) => setAssignee(e.target.value)}
-                className="w-full rounded-md border border-border bg-surface px-3 py-2 text-sm text-ink focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary"
+                className="w-full rounded-md border border-border bg-surface px-3 py-2 text-sm text-ink focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary disabled:opacity-60"
               >
                 <option value="">Unassigned</option>
                 {participants.map((member) => {

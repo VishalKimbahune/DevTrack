@@ -1,6 +1,6 @@
 const express = require('express');
 const validate = require('../middleware/validate');
-const { authenticate } = require('../middleware/auth.middleware');
+const { authenticate, requireManager } = require('../middleware/auth.middleware');
 const {
   createIssueSchema,
   listIssuesSchema,
@@ -23,7 +23,7 @@ issueRouter.get('/:id', validate(issueIdParamSchema), issueController.getIssueBy
 issueRouter.patch('/:id', validate(updateIssueSchema), issueController.updateIssue);
 issueRouter.delete('/:id', validate(issueIdParamSchema), issueController.deleteIssue);
 issueRouter.patch('/:id/status', validate(updateIssueStatusSchema), issueController.updateIssueStatus);
-issueRouter.patch('/:id/assign', validate(assignIssueSchema), issueController.assignIssue);
+issueRouter.patch('/:id/assign', requireManager, validate(assignIssueSchema), issueController.assignIssue);
 issueRouter.post('/:id/comments', validate(createCommentSchema), issueController.addComment);
 issueRouter.get('/:id/comments', validate(issueIdParamSchema), issueController.listComments);
 

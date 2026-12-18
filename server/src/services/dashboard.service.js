@@ -3,7 +3,14 @@ const { Project, PROJECT_STATUSES } = require('../models/Project.model');
 const { Task, TASK_STATUSES, TASK_PRIORITIES } = require('../models/Task.model');
 const { Issue, ISSUE_SEVERITIES, ISSUE_STATUSES } = require('../models/Issue.model');
 const { Activity } = require('../models/Activity.model');
+const { Department } = require('../models/Department.model');
+const { Notification } = require('../models/Notification.model');
+const { TimeEntry } = require('../models/TimeEntry.model');
+const { Timesheet } = require('../models/Timesheet.model');
+const { Milestone } = require('../models/Milestone.model');
+const { ProjectRisk } = require('../models/ProjectRisk.model');
 const User = require('../models/User.model');
+const { getWeekBoundsUtc } = require('./timesheet.service');
 
 const MS_PER_DAY = 24 * 60 * 60 * 1000;
 
@@ -539,10 +546,616 @@ async function getRecentActivity(userId, limit = 15) {
   ]);
 }
 
+async function getManagerDashboard() {
+  const now = new Date();
+  const startOfToday = new Date(
+    Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate())
+  );
+  const milestoneWindowEnd = new Date(startOfToday.getTime() + 14 * MS_PER_DAY);
+
+  const [
+    employeeSummary,
+    projectCounts,
+    taskCounts,
+    criticalIssueCount,
+    projectHealth,
+    departmentWorkload,
+    employeeWorkload,
+    recentActivity,
+    timesheetMetricsAgg,
+    teamWorkingHoursSummary,
+    upcomingMilestones,
+    overdueMilestonesCount,
+    openCriticalRisksCount,
+    unresolvedBlockersCount,
+  ] = await Promise.all([
+    User.aggregate([
+      {
+        $group: {
+          _id: null,
+          totalEmployees: { $sum: 1 },
+          activeEmployees: {
+            $sum: { $cond: [{ $eq: ['$employmentStatus', 'active'] }, 1, 0] },
+          },
+        },
+      },
+    ]),
+    Project.aggregate([
+      {
+        $group: {
+          _id: null,
+          totalProjects: { $sum: 1 },
+          activeProjects: {
+            $sum: { $cond: [{ $eq: ['$status', 'active'] }, 1, 0] },
+          },
+        },
+      },
+    ]),
+    Task.aggregate([
+      {
+        $group: {
+          _id: null,
+          totalTasks: { $sum: 1 },
+          completedTasks: {
+            $sum: { $cond: [{ $eq: ['$status', 'done'] }, 1, 0] },
+          },
+          overdueTasks: {
+            $sum: {
+              $cond: [
+                {
+                  $and: [
+                    { $ne: ['$status', 'done'] },
+                    { $ne: ['$dueDate', null] },
+                    { $lt: ['$dueDate', startOfToday] },
+                  ],
+                },
+                1,
+                0,
+              ],
+            },
+          },
+        },
+      },
+    ]),
+    Issue.countDocuments({
+      severity: 'critical',
+      status: { $in: ['open', 'in-progress'] },
+    }),
+    Project.aggregate([
+      { $sort: { updatedAt: -1 } },
+      { $limit: 12 },
+      {
+        $lookup: {
+          from: Task.collection.name,
+          localField: '_id',
+          foreignField: 'project',
+          pipeline: [
+            {
+              $group: {
+                _id: null,
+                totalTasks: { $sum: 1 },
+                completedTasks: {
+                  $sum: { $cond: [{ $eq: ['$status', 'done'] }, 1, 0] },
+                },
+                overdueTasks: {
+                  $sum: {
+                    $cond: [
+                      {
+                        $and: [
+                          { $ne: ['$status', 'done'] },
+                          { $ne: ['$dueDate', null] },
+                          { $lt: ['$dueDate', startOfToday] },
+                        ],
+                      },
+                      1,
+                      0,
+                    ],
+                  },
+                },
+              },
+            },
+          ],
+          as: 'taskSummary',
+        },
+      },
+      {
+        $lookup: {
+          from: Issue.collection.name,
+          localField: '_id',
+          foreignField: 'project',
+          pipeline: [
+            {
+              $match: {
+                severity: 'critical',
+                status: { $in: ['open', 'in-progress'] },
+              },
+            },
+            { $count: 'count' },
+          ],
+          as: 'criticalSummary',
+        },
+      },
+      {
+        $addFields: {
+          tSum: { $arrayElemAt: ['$taskSummary', 0] },
+          cSum: { $arrayElemAt: ['$criticalSummary', 0] },
+        },
+      },
+      {
+        $project: {
+          _id: 0,
+          id: { $toString: '$_id' },
+          name: 1,
+          status: 1,
+          totalTasks: { $ifNull: ['$tSum.totalTasks', 0] },
+          completedTasks: { $ifNull: ['$tSum.completedTasks', 0] },
+          overdueTasks: { $ifNull: ['$tSum.overdueTasks', 0] },
+          openCriticalIssues: { $ifNull: ['$cSum.count', 0] },
+          progressPercentage: {
+            $cond: [
+              { $eq: [{ $ifNull: ['$tSum.totalTasks', 0] }, 0] },
+              0,
+              {
+                $round: [
+                  {
+                    $multiply: [
+                      {
+                        $divide: [
+                          { $ifNull: ['$tSum.completedTasks', 0] },
+                          '$tSum.totalTasks',
+                        ],
+                      },
+                      100,
+                    ],
+                  },
+                  0,
+                ],
+              },
+            ],
+          },
+          healthStatus: {
+            $cond: [
+              { $eq: ['$status', 'completed'] },
+              'completed',
+              {
+                $cond: [
+                  {
+                    $or: [
+                      { $gt: [{ $ifNull: ['$tSum.overdueTasks', 0] }, 0] },
+                      { $gt: [{ $ifNull: ['$cSum.count', 0] }, 0] },
+                    ],
+                  },
+                  'at-risk',
+                  'on-track',
+                ],
+              },
+            ],
+          },
+        },
+      },
+    ]),
+    Department.aggregate([
+      { $match: { status: 'active' } },
+      { $sort: { name: 1 } },
+      {
+        $lookup: {
+          from: User.collection.name,
+          localField: '_id',
+          foreignField: 'department',
+          pipeline: [{ $project: { _id: 1 } }],
+          as: 'deptUsers',
+        },
+      },
+      {
+        $lookup: {
+          from: Task.collection.name,
+          let: { userIds: '$deptUsers._id' },
+          pipeline: [
+            {
+              $match: {
+                $expr: {
+                  $and: [
+                    { $in: ['$assignee', '$$userIds'] },
+                    { $ne: ['$status', 'done'] },
+                  ],
+                },
+              },
+            },
+            { $count: 'openTasks' },
+          ],
+          as: 'deptTasks',
+        },
+      },
+      {
+        $project: {
+          _id: 0,
+          id: { $toString: '$_id' },
+          name: 1,
+          employeeCount: { $size: '$deptUsers' },
+          openTasksCount: {
+            $ifNull: [{ $arrayElemAt: ['$deptTasks.openTasks', 0] }, 0],
+          },
+        },
+      },
+    ]),
+    User.aggregate([
+      { $match: { employmentStatus: { $ne: 'inactive' } } },
+      {
+        $lookup: {
+          from: Task.collection.name,
+          localField: '_id',
+          foreignField: 'assignee',
+          pipeline: [
+            {
+              $group: {
+                _id: null,
+                openTasks: {
+                  $sum: { $cond: [{ $ne: ['$status', 'done'] }, 1, 0] },
+                },
+                completedTasks: {
+                  $sum: { $cond: [{ $eq: ['$status', 'done'] }, 1, 0] },
+                },
+              },
+            },
+          ],
+          as: 'taskSummary',
+        },
+      },
+      {
+        $lookup: {
+          from: Issue.collection.name,
+          localField: '_id',
+          foreignField: 'assignee',
+          pipeline: [
+            { $match: { status: { $in: ['open', 'in-progress'] } } },
+            { $count: 'openIssues' },
+          ],
+          as: 'issueSummary',
+        },
+      },
+      {
+        $addFields: {
+          tSum: { $arrayElemAt: ['$taskSummary', 0] },
+          iSum: { $arrayElemAt: ['$issueSummary', 0] },
+        },
+      },
+      {
+        $project: {
+          _id: 0,
+          id: { $toString: '$_id' },
+          employeeId: 1,
+          name: 1,
+          designation: 1,
+          role: 1,
+          openTasks: { $ifNull: ['$tSum.openTasks', 0] },
+          completedTasks: { $ifNull: ['$tSum.completedTasks', 0] },
+          openIssues: { $ifNull: ['$iSum.openIssues', 0] },
+        },
+      },
+      { $sort: { openTasks: -1, name: 1 } },
+      { $limit: 8 },
+    ]),
+    Activity.aggregate([
+      { $sort: { createdAt: -1 } },
+      { $limit: 15 },
+      buildProjectLookupStage(),
+      buildUserLookupStage('user', 'userDoc'),
+      {
+        $project: {
+          _id: 0,
+          id: { $toString: '$_id' },
+          entityType: 1,
+          entityId: { $toString: '$entityId' },
+          action: 1,
+          description: 1,
+          createdAt: 1,
+          project: {
+            $let: {
+              vars: { proj: { $arrayElemAt: ['$projectDoc', 0] } },
+              in: {
+                $cond: [
+                  { $ifNull: ['$$proj', false] },
+                  { id: { $toString: '$$proj._id' }, name: '$$proj.name' },
+                  null,
+                ],
+              },
+            },
+          },
+          user: {
+            $let: {
+              vars: { actor: { $arrayElemAt: ['$userDoc', 0] } },
+              in: {
+                $cond: [
+                  { $ifNull: ['$$actor', false] },
+                  {
+                    id: { $toString: '$$actor._id' },
+                    name: '$$actor.name',
+                    email: '$$actor.email',
+                  },
+                  null,
+                ],
+              },
+            },
+          },
+        },
+      },
+    ]),
+    Timesheet.aggregate([
+      {
+        $group: {
+          _id: null,
+          pendingTimesheetApprovals: {
+            $sum: { $cond: [{ $eq: ['$status', 'submitted'] }, 1, 0] },
+          },
+          approvedMinutes: {
+            $sum: { $cond: [{ $eq: ['$status', 'approved'] }, '$totalMinutes', 0] },
+          },
+        },
+      },
+    ]),
+    Timesheet.aggregate([
+      { $match: { status: 'approved' } },
+      {
+        $group: {
+          _id: '$employee',
+          approvedMinutes: { $sum: '$totalMinutes' },
+          timesheetCount: { $sum: 1 },
+        },
+      },
+      {
+        $lookup: {
+          from: User.collection.name,
+          localField: '_id',
+          foreignField: '_id',
+          pipeline: [{ $project: { name: 1, employeeId: 1, designation: 1 } }],
+          as: 'emp',
+        },
+      },
+      {
+        $project: {
+          _id: 0,
+          id: { $toString: '$_id' },
+          name: { $ifNull: [{ $arrayElemAt: ['$emp.name', 0] }, 'Employee'] },
+          employeeId: { $ifNull: [{ $arrayElemAt: ['$emp.employeeId', 0] }, ''] },
+          approvedHours: { $round: [{ $divide: ['$approvedMinutes', 60] }, 2] },
+          timesheetCount: 1,
+        },
+      },
+      { $sort: { approvedHours: -1 } },
+      { $limit: 8 },
+    ]),
+    Milestone.find({
+      status: { $ne: 'completed' },
+      dueDate: { $gte: startOfToday, $lte: milestoneWindowEnd },
+    })
+      .sort({ dueDate: 1 })
+      .limit(6)
+      .populate('project', 'name')
+      .select('name dueDate status project'),
+    Milestone.countDocuments({
+      status: { $ne: 'completed' },
+      dueDate: { $lt: startOfToday },
+    }),
+    ProjectRisk.countDocuments({
+      severity: 'critical',
+      status: { $in: ['open', 'investigating', 'mitigating'] },
+    }),
+    ProjectRisk.countDocuments({
+      type: 'blocker',
+      status: { $in: ['open', 'investigating', 'mitigating'] },
+    }),
+  ]);
+
+  const empStats = employeeSummary[0] || {};
+  const projStats = projectCounts[0] || {};
+  const tStats = taskCounts[0] || {};
+  const tsStats = timesheetMetricsAgg[0] || {};
+  const projectsAtRisk = projectHealth.filter((p) => p.healthStatus === 'at-risk');
+
+  return {
+    metrics: {
+      totalEmployees: empStats.totalEmployees || 0,
+      activeEmployees: empStats.activeEmployees || 0,
+      totalProjects: projStats.totalProjects || 0,
+      activeProjects: projStats.activeProjects || 0,
+      projectsAtRisk: projectsAtRisk.length,
+      completedTasks: tStats.completedTasks || 0,
+      overdueTasks: tStats.overdueTasks || 0,
+      openCriticalIssues: criticalIssueCount || 0,
+      pendingTimesheetApprovals: tsStats.pendingTimesheetApprovals || 0,
+      totalApprovedHours: Number(((tsStats.approvedMinutes || 0) / 60).toFixed(2)),
+      upcomingMilestonesCount: upcomingMilestones.length,
+      overdueMilestonesCount: overdueMilestonesCount || 0,
+      openCriticalRisks: openCriticalRisksCount || 0,
+      unresolvedBlockers: unresolvedBlockersCount || 0,
+    },
+    departmentWorkload,
+    employeeWorkload,
+    teamWorkingHoursSummary,
+    upcomingMilestones,
+    projectHealth,
+    recentActivity,
+  };
+}
+
+async function getEmployeeDashboard(userId) {
+  const userObjectId = toObjectId(userId);
+  const projectIds = await getAccessibleProjectIds(userId);
+
+  const now = new Date();
+  const startOfToday = new Date(
+    Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate())
+  );
+  const tomorrowUtc = new Date(startOfToday.getTime() + MS_PER_DAY);
+  const dueSoonEnd = new Date(startOfToday.getTime() + 7 * MS_PER_DAY);
+  const { weekStartDate, weekEndDate } = getWeekBoundsUtc(now);
+
+  const taskProjection = {
+    _id: 0,
+    id: { $toString: '$_id' },
+    title: 1,
+    status: 1,
+    priority: 1,
+    dueDate: 1,
+    project: {
+      $let: {
+        vars: { proj: { $arrayElemAt: ['$projectDoc', 0] } },
+        in: {
+          $cond: [
+            { $ifNull: ['$$proj', false] },
+            { id: { $toString: '$$proj._id' }, name: '$$proj.name' },
+            null,
+          ],
+        },
+      },
+    },
+  };
+
+  const [
+    taskFacet,
+    myActiveProjects,
+    myRecentActivity,
+    unreadNotificationsCount,
+    hoursFacet,
+    currentWeekSheet,
+    assignedMilestones,
+    personalOpenBlockers,
+  ] = await Promise.all([
+    Task.aggregate([
+      {
+        $match: {
+          assignee: userObjectId,
+          status: { $ne: 'done' },
+        },
+      },
+      {
+        $facet: {
+          myAssignedTasks: [
+            { $sort: { dueDate: 1, createdAt: -1 } },
+            { $limit: 10 },
+            buildProjectLookupStage(),
+            { $project: taskProjection },
+          ],
+          tasksDueSoon: [
+            {
+              $match: {
+                dueDate: { $gte: startOfToday, $lte: dueSoonEnd },
+              },
+            },
+            { $sort: { dueDate: 1 } },
+            { $limit: 10 },
+            buildProjectLookupStage(),
+            { $project: taskProjection },
+          ],
+          overdueTasks: [
+            {
+              $match: {
+                dueDate: { $ne: null, $lt: startOfToday },
+              },
+            },
+            { $sort: { dueDate: 1 } },
+            { $limit: 10 },
+            buildProjectLookupStage(),
+            { $project: taskProjection },
+          ],
+        },
+      },
+    ]),
+    Project.find({
+      $or: [{ owner: userObjectId }, { members: userObjectId }],
+      status: { $in: ['planning', 'active'] },
+    })
+      .select('name status dueDate')
+      .sort({ updatedAt: -1 })
+      .limit(8),
+    getRecentActivity(userId, 12),
+    Notification.countDocuments({ recipient: userObjectId, isRead: false }),
+    TimeEntry.aggregate([
+      {
+        $match: {
+          employee: userObjectId,
+          status: { $ne: 'running' },
+          date: { $gte: weekStartDate, $lte: weekEndDate },
+        },
+      },
+      {
+        $group: {
+          _id: null,
+          weeklyMinutes: { $sum: '$durationMinutes' },
+          todayMinutes: {
+            $sum: {
+              $cond: [
+                {
+                  $and: [{ $gte: ['$date', startOfToday] }, { $lt: ['$date', tomorrowUtc] }],
+                },
+                '$durationMinutes',
+                0,
+              ],
+            },
+          },
+        },
+      },
+    ]),
+    Timesheet.findOne({ employee: userObjectId, weekStartDate }).select('status totalMinutes'),
+    Milestone.find({
+      project: { $in: projectIds },
+      owner: userObjectId,
+      status: { $ne: 'completed' },
+    })
+      .sort({ dueDate: 1 })
+      .limit(5)
+      .populate('project', 'name')
+      .select('name dueDate status project'),
+    ProjectRisk.find({
+      project: { $in: projectIds },
+      type: 'blocker',
+      status: { $in: ['open', 'investigating', 'mitigating'] },
+      $or: [{ owner: userObjectId }, { reportedBy: userObjectId }],
+    })
+      .sort({ createdAt: -1 })
+      .limit(5)
+      .populate('project', 'name')
+      .select('title severity status dueDate project'),
+  ]);
+
+  const facet = taskFacet[0] || {};
+  const overdue = facet.overdueTasks || [];
+  const dueSoon = facet.tasksDueSoon || [];
+  const logged = hoursFacet[0] || {};
+  const todayLoggedHours = Number(((logged.todayMinutes || 0) / 60).toFixed(2));
+  const weeklyLoggedHours = Number(((logged.weeklyMinutes || 0) / 60).toFixed(2));
+
+  return {
+    metrics: {
+      assignedTasksCount: (facet.myAssignedTasks || []).length,
+      dueSoonCount: dueSoon.length,
+      overdueCount: overdue.length,
+      activeProjectsCount: myActiveProjects.length,
+      unreadNotificationsCount,
+      todayLoggedHours,
+      weeklyLoggedHours,
+      myLoggedHours: weeklyLoggedHours,
+      timesheetSubmissionStatus: currentWeekSheet?.status || 'draft',
+      assignedMilestonesCount: assignedMilestones.length,
+      openBlockersCount: personalOpenBlockers.length,
+    },
+    myAssignedTasks: facet.myAssignedTasks || [],
+    tasksDueSoon: dueSoon,
+    overdueTasks: overdue,
+    myUpcomingDeadlines: [...overdue, ...dueSoon].slice(0, 8),
+    assignedMilestones,
+    personalOpenBlockers,
+    myActiveProjects,
+    myRecentActivity,
+  };
+}
+
 module.exports = {
   getOverviewStats,
   getProjectStats,
   getTaskStats,
   getIssueStats,
   getRecentActivity,
+  getManagerDashboard,
+  getEmployeeDashboard,
 };

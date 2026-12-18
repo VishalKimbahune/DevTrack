@@ -38,14 +38,14 @@ const ownerUser = {
   id: 'user-owner',
   name: 'Owner Dev',
   email: 'owner@devtrack.test',
-  role: 'user',
+  role: 'MANAGER',
 };
 
 const memberUser = {
   id: 'user-member',
   name: 'Member Dev',
   email: 'member@devtrack.test',
-  role: 'user',
+  role: 'EMPLOYEE',
 };
 
 const sampleProject = {
@@ -273,6 +273,54 @@ describe('Frontend Task Management Flow', () => {
 
     await waitFor(() => {
       expect(screen.getByText('Design Task Schema')).toBeInTheDocument();
+    });
+  });
+
+  it('allows project-member EMPLOYEE to create self-tracked tasks without assigning to other employees', async () => {
+    const user = userEvent.setup();
+    authService.fetchCurrentUser.mockResolvedValue(memberUser);
+    window.history.pushState({}, '', '/projects/proj-1/tasks');
+
+    taskService.listProjectTasks.mockResolvedValue({
+      tasks: sampleTasks,
+      pagination: { page: 1, limit: 100, total: 2, totalPages: 1 },
+    });
+    taskService.createTask.mockResolvedValue({
+      id: 'task-3',
+      title: 'Document API contracts',
+      status: 'todo',
+      priority: 'medium',
+      assignee: memberUser,
+      createdBy: memberUser,
+    });
+
+    render(<App />);
+
+    await waitFor(() => {
+      expect(screen.getByRole('button', { name: 'New Task' })).toBeInTheDocument();
+    });
+
+    await user.click(screen.getByRole('button', { name: 'New Task' }));
+    const dialog = screen.getByRole('dialog');
+    const assigneeSelect = within(dialog).getByLabelText(/Assignee/i);
+    const optionTexts = Array.from(assigneeSelect.options).map((o) => o.textContent);
+    expect(optionTexts).toContain('Unassigned');
+    expect(optionTexts).toContain('Assign to me (Member Dev)');
+    expect(optionTexts).not.toContain('Owner Dev');
+
+    await user.type(within(dialog).getByLabelText('Task title'), 'Document API contracts');
+    await user.selectOptions(assigneeSelect, 'user-member');
+    await user.click(within(dialog).getByRole('button', { name: 'Create task' }));
+
+    await waitFor(() => {
+      expect(taskService.createTask).toHaveBeenCalledWith('proj-1', {
+        title: 'Document API contracts',
+        description: '',
+        status: 'todo',
+        priority: 'medium',
+        assignee: 'user-member',
+        dueDate: null,
+      });
     });
   });
 });

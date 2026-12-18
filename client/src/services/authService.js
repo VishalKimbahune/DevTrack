@@ -10,6 +10,11 @@ export async function loginUser(payload) {
   return response.data.data;
 }
 
+export async function activateAccount(payload) {
+  const response = await api.post('/auth/activate', payload);
+  return response.data.data;
+}
+
 export async function fetchCurrentUser() {
   const response = await api.get('/auth/me');
   return response.data.data.user;

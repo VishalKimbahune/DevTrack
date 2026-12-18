@@ -1,14 +1,15 @@
 const { Task } = require('../models/Task.model');
-const { Project } = require('../models/Project.model');
+const { TaskComment } = require('../models/TaskComment.model');
 const { Activity } = require('../models/Activity.model');
-const User = require('../models/User.model');
 const AppError = require('../utils/AppError');
 const {
   SAFE_USER_FIELDS,
   escapeRegex,
   getIdString,
-  ensureProjectAccess,
+  getAuthorizedProject,
+  ensureValidProjectAssignee,
 } = require('./project.service');
+const { createNotification } = require('./notification.service');
 
 const ALLOWED_STATUS_TRANSITIONS = {
   todo: ['todo', 'in-progress', 'in-review', 'done'],
@@ -16,38 +17,6 @@ const ALLOWED_STATUS_TRANSITIONS = {
   'in-review': ['todo', 'in-progress', 'in-review', 'done'],
   done: ['todo', 'in-progress', 'in-review', 'done'],
 };
-
-async function getAuthorizedProject(projectId, userId) {
-  const project = await Project.findById(projectId);
-  if (!project) {
-    throw new AppError('Project not found', 404, 'PROJECT_NOT_FOUND');
-  }
-
-  ensureProjectAccess(project, userId);
-  return project;
-}
-
-async function ensureValidProjectAssignee(project, assigneeId) {
-  if (!assigneeId) {
-    return null;
-  }
-
-  const userExists = await User.exists({ _id: assigneeId });
-  if (!userExists) {
-    throw new AppError('Assigned user not found', 404, 'USER_NOT_FOUND');
-  }
-
-  const isOwner = getIdString(project.owner) === assigneeId;
-  const isMember = Array.isArray(project.members)
-    ? project.members.some((memberId) => getIdString(memberId) === assigneeId)
-    : false;
-
-  if (!isOwner && !isMember) {
-    throw new AppError('Assignee must be a member of the project', 400, 'INVALID_ASSIGNEE');
-  }
-
-  return assigneeId;
-}
 
 async function populateTask(task) {
   return task.populate([
@@ -66,8 +35,34 @@ async function getAuthorizedTaskWithProject(taskId, userId) {
   return { task, project };
 }
 
-async function createTask(projectId, userId, payload) {
-  const project = await getAuthorizedProject(projectId, userId);
+function ensureCanModifyTask(task, user) {
+  if (user.role === 'MANAGER') {
+    return;
+  }
+
+  const isAssignee = getIdString(task.assignee) === user.id;
+  const isOwnUnassignedTask = !task.assignee && getIdString(task.createdBy) === user.id;
+
+  if (!isAssignee && !isOwnUnassignedTask) {
+    throw new AppError(
+      'Employees can only update tasks assigned to them',
+      403,
+      'FORBIDDEN'
+    );
+  }
+}
+
+async function createTask(projectId, actor, payload) {
+  const project = await getAuthorizedProject(projectId, actor.id);
+
+  if (
+    actor.role !== 'MANAGER' &&
+    payload.assignee &&
+    String(payload.assignee) !== String(actor.id)
+  ) {
+    throw new AppError('Employees cannot assign tasks to other employees', 403, 'FORBIDDEN');
+  }
+
   const validatedAssignee = await ensureValidProjectAssignee(project, payload.assignee);
 
   const task = await Task.create({
@@ -75,20 +70,34 @@ async function createTask(projectId, userId, payload) {
     description: payload.description || '',
     project: project._id,
     assignee: validatedAssignee,
-    createdBy: userId,
+    createdBy: actor.id,
     status: payload.status || 'todo',
     priority: payload.priority || 'medium',
     dueDate: payload.dueDate ?? null,
   });
 
   await Activity.record({
-    userId,
+    userId: actor.id,
     projectId: project._id,
     entityType: 'task',
     entityId: task._id,
     action: 'TASK_CREATED',
     description: `Created task "${task.title}"`,
+    metadata: { title: task.title, priority: task.priority },
   });
+
+  if (validatedAssignee) {
+    await createNotification({
+      recipientId: validatedAssignee,
+      actorId: actor.id,
+      type: 'task_assigned',
+      title: 'New task assigned',
+      message: `You were assigned task "${task.title}" in ${project.name}.`,
+      resourceType: 'task',
+      resourceId: task._id,
+      link: `/projects/${project._id}/tasks`,
+    });
+  }
 
   return populateTask(task);
 }
@@ -150,10 +159,14 @@ async function getTaskById(taskId, userId) {
   return populateTask(task);
 }
 
-async function updateTask(taskId, userId, updates) {
-  const { task, project } = await getAuthorizedTaskWithProject(taskId, userId);
+async function updateTask(taskId, actor, updates) {
+  const { task, project } = await getAuthorizedTaskWithProject(taskId, actor.id);
+  ensureCanModifyTask(task, actor);
 
   if (updates.assignee !== undefined) {
+    if (actor.role !== 'MANAGER') {
+      throw new AppError('Only managers can assign or reassign tasks', 403, 'FORBIDDEN');
+    }
     updates.assignee = await ensureValidProjectAssignee(project, updates.assignee);
   }
 
@@ -169,6 +182,7 @@ async function updateTask(taskId, userId, updates) {
   }
 
   const previousStatus = task.status;
+  const previousAssignee = getIdString(task.assignee);
 
   for (const field of ['title', 'description', 'status', 'priority', 'assignee', 'dueDate']) {
     if (updates[field] !== undefined) {
@@ -180,7 +194,7 @@ async function updateTask(taskId, userId, updates) {
 
   const completedNow = previousStatus !== 'done' && task.status === 'done';
   await Activity.record({
-    userId,
+    userId: actor.id,
     projectId: task.project,
     entityType: 'task',
     entityId: task._id,
@@ -188,13 +202,29 @@ async function updateTask(taskId, userId, updates) {
     description: completedNow
       ? `Completed task "${task.title}"`
       : `Updated task "${task.title}"`,
+    metadata: { status: task.status },
   });
+
+  const nextAssignee = getIdString(task.assignee);
+  if (updates.assignee !== undefined && nextAssignee && nextAssignee !== previousAssignee) {
+    await createNotification({
+      recipientId: nextAssignee,
+      actorId: actor.id,
+      type: 'task_assigned',
+      title: 'Task assigned to you',
+      message: `You were assigned task "${task.title}" in ${project.name}.`,
+      resourceType: 'task',
+      resourceId: task._id,
+      link: `/projects/${project._id}/tasks`,
+    });
+  }
 
   return populateTask(task);
 }
 
-async function updateTaskStatus(taskId, userId, nextStatus) {
-  const { task } = await getAuthorizedTaskWithProject(taskId, userId);
+async function updateTaskStatus(taskId, actor, nextStatus) {
+  const { task } = await getAuthorizedTaskWithProject(taskId, actor.id);
+  ensureCanModifyTask(task, actor);
 
   const allowedNext = ALLOWED_STATUS_TRANSITIONS[task.status] || [];
   if (!allowedNext.includes(nextStatus)) {
@@ -209,7 +239,7 @@ async function updateTaskStatus(taskId, userId, nextStatus) {
   await task.save();
 
   await Activity.record({
-    userId,
+    userId: actor.id,
     projectId: task.project,
     entityType: 'task',
     entityId: task._id,
@@ -218,6 +248,7 @@ async function updateTaskStatus(taskId, userId, nextStatus) {
       nextStatus === 'done'
         ? `Completed task "${task.title}"`
         : `Moved task "${task.title}" to ${nextStatus}`,
+    metadata: { status: nextStatus },
   });
 
   return populateTask(task);
@@ -238,7 +269,21 @@ async function assignTask(taskId, userId, assigneeId) {
     description: task.assignee
       ? `Assigned task "${task.title}"`
       : `Unassigned task "${task.title}"`,
+    metadata: { assigneeId: assigneeId || null },
   });
+
+  if (task.assignee) {
+    await createNotification({
+      recipientId: task.assignee,
+      actorId: userId,
+      type: 'task_assigned',
+      title: 'Task assigned to you',
+      message: `You were assigned task "${task.title}" in ${project.name}.`,
+      resourceType: 'task',
+      resourceId: task._id,
+      link: `/projects/${project._id}/tasks`,
+    });
+  }
 
   return populateTask(task);
 }
@@ -257,7 +302,46 @@ async function deleteTask(taskId, userId) {
     );
   }
 
+  await TaskComment.deleteMany({ task: task._id });
   await task.deleteOne();
+
+  await Activity.record({
+    userId,
+    projectId: task.project,
+    entityType: 'task',
+    entityId: task._id,
+    action: 'TASK_DELETED',
+    description: `Deleted task "${task.title}"`,
+  });
+}
+
+async function addTaskComment(taskId, userId, content) {
+  const { task } = await getAuthorizedTaskWithProject(taskId, userId);
+
+  const comment = await TaskComment.create({
+    task: task._id,
+    author: userId,
+    content,
+  });
+
+  await Activity.record({
+    userId,
+    projectId: task.project,
+    entityType: 'task',
+    entityId: task._id,
+    action: 'TASK_COMMENTED',
+    description: `Commented on task "${task.title}"`,
+  });
+
+  return comment.populate('author', SAFE_USER_FIELDS);
+}
+
+async function listTaskComments(taskId, userId) {
+  const { task } = await getAuthorizedTaskWithProject(taskId, userId);
+
+  return TaskComment.find({ task: task._id })
+    .sort({ createdAt: 1 })
+    .populate('author', SAFE_USER_FIELDS);
 }
 
 module.exports = {
@@ -268,4 +352,6 @@ module.exports = {
   updateTaskStatus,
   assignTask,
   deleteTask,
+  addTaskComment,
+  listTaskComments,
 };

@@ -1,6 +1,6 @@
 const express = require('express');
 const validate = require('../middleware/validate');
-const { authenticate } = require('../middleware/auth.middleware');
+const { authenticate, requireManager } = require('../middleware/auth.middleware');
 const {
   createProjectSchema,
   updateProjectSchema,
@@ -15,14 +15,15 @@ const router = express.Router();
 
 router.use(authenticate);
 
-router.post('/', validate(createProjectSchema), projectController.createProject);
+router.post('/', requireManager, validate(createProjectSchema), projectController.createProject);
 router.get('/', validate(listProjectsSchema), projectController.listProjects);
 router.get('/:id', validate(projectIdParamSchema), projectController.getProjectById);
-router.patch('/:id', validate(updateProjectSchema), projectController.updateProject);
-router.delete('/:id', validate(projectIdParamSchema), projectController.deleteProject);
-router.post('/:id/members', validate(addMemberSchema), projectController.addMember);
+router.patch('/:id', requireManager, validate(updateProjectSchema), projectController.updateProject);
+router.delete('/:id', requireManager, validate(projectIdParamSchema), projectController.deleteProject);
+router.post('/:id/members', requireManager, validate(addMemberSchema), projectController.addMember);
 router.delete(
   '/:id/members/:userId',
+  requireManager,
   validate(removeMemberSchema),
   projectController.removeMember
 );

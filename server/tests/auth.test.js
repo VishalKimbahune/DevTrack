@@ -40,10 +40,10 @@ describe('Auth API Integration Tests', () => {
   };
 
   describe('POST /api/auth/register', () => {
-    test('registers a new user, hashes password, enforces default role, and hides password', async () => {
+    test('registers a new user, hashes password, enforces EMPLOYEE default role, and hides password', async () => {
       const res = await request(app)
         .post('/api/auth/register')
-        .send({ ...validPayload, role: 'admin' });
+        .send({ ...validPayload, role: 'MANAGER' });
 
       expect(res.statusCode).toBe(201);
       expect(res.body.success).toBe(true);
@@ -51,9 +51,10 @@ describe('Auth API Integration Tests', () => {
       expect(res.body.data.user).toEqual(
         expect.objectContaining({
           id: expect.any(String),
+          employeeId: expect.stringMatching(/^EMP-/),
           name: 'Ada Lovelace',
           email: 'ada@example.com',
-          role: 'user',
+          role: 'EMPLOYEE',
         })
       );
       expect(res.body.data.user.password).toBeUndefined();
@@ -118,7 +119,7 @@ describe('Auth API Integration Tests', () => {
           id: expect.any(String),
           name: 'Ada Lovelace',
           email: 'ada@example.com',
-          role: 'user',
+          role: 'EMPLOYEE',
         })
       );
       expect(res.body.data.user.password).toBeUndefined();
@@ -175,7 +176,7 @@ describe('Auth API Integration Tests', () => {
           id: user._id.toString(),
           name: 'Ada Lovelace',
           email: 'ada@example.com',
-          role: 'user',
+          role: 'EMPLOYEE',
         })
       );
       expect(res.body.data.user.password).toBeUndefined();

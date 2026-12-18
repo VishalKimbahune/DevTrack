@@ -3,6 +3,7 @@ import {
   AlertCircle,
   ArrowLeft,
   Calendar,
+  FileText,
   Folder,
   Loader2,
   Pencil,
@@ -23,6 +24,7 @@ import { formatProjectDate } from '../components/projects/projectMeta';
 import { getProjectParticipants } from '../components/tasks/taskMeta';
 import useAuth from '../hooks/useAuth';
 import { getApiErrorMessage } from '../services/authService';
+import { listProjectDocuments } from '../services/documentService';
 import {
   addIssueComment,
   assignIssue,
@@ -37,7 +39,7 @@ import { getProjectById } from '../services/projectService';
 export default function IssueDetailsPage() {
   const { id } = useParams();
   const navigate = useNavigate();
-  const { user } = useAuth();
+  const { user, isManager } = useAuth();
 
   const [issue, setIssue] = useState(null);
   const [project, setProject] = useState(null);
@@ -45,6 +47,7 @@ export default function IssueDetailsPage() {
   const [errorMessage, setErrorMessage] = useState('');
 
   const [comments, setComments] = useState([]);
+  const [attachments, setAttachments] = useState([]);
   const [isLoadingComments, setIsLoadingComments] = useState(false);
   const [commentsError, setCommentsError] = useState('');
 
@@ -68,8 +71,12 @@ export default function IssueDetailsPage() {
 
       const projectId = issueData.project?.id || issueData.project?._id || issueData.project;
       if (projectId) {
-        const projectData = await getProjectById(projectId);
+        const [projectData, docsRes] = await Promise.all([
+          getProjectById(projectId),
+          listProjectDocuments(projectId, { relatedIssue: id }).catch(() => ({ documents: [] })),
+        ]);
         setProject(projectData);
+        setAttachments(docsRes.documents || []);
       }
     } catch (error) {
       setErrorMessage(getApiErrorMessage(error, 'Unable to load issue details.'));
@@ -86,11 +93,14 @@ export default function IssueDetailsPage() {
 
   const ownerId = project?.owner?.id || project?.owner?._id;
   const reporterId = issue?.reporter?.id || issue?.reporter?._id;
+  const currentAssigneeId = issue?.assignee?.id || issue?.assignee?._id || '';
+  const canEdit = Boolean(
+    isManager || (user?.id && (user.id === reporterId || user.id === currentAssigneeId))
+  );
   const canDelete = Boolean(
-    user?.id && (user.id === ownerId || user.id === reporterId)
+    isManager || (user?.id && (user.id === ownerId || user.id === reporterId))
   );
   const participants = getProjectParticipants(project);
-  const currentAssigneeId = issue?.assignee?.id || issue?.assignee?._id || '';
   const projectId = issue?.project?.id || issue?.project?._id || project?.id;
 
   async function handleStatusChange(nextStatus) {
@@ -195,14 +205,16 @@ export default function IssueDetailsPage() {
                 </div>
 
                 <div className="flex flex-wrap items-center gap-2 shrink-0">
-                  <button
-                    type="button"
-                    onClick={() => setIsEditOpen(true)}
-                    className="inline-flex items-center gap-1.5 rounded-md border border-border bg-surface px-3 py-1.5 text-sm font-medium text-ink hover:bg-canvas transition-colors"
-                  >
-                    <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
-                    <span>Edit</span>
-                  </button>
+                  {canEdit && (
+                    <button
+                      type="button"
+                      onClick={() => setIsEditOpen(true)}
+                      className="inline-flex items-center gap-1.5 rounded-md border border-border bg-surface px-3 py-1.5 text-sm font-medium text-ink hover:bg-canvas transition-colors"
+                    >
+                      <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
+                      <span>Edit</span>
+                    </button>
+                  )}
 
                   {canDelete &&
                     (!isConfirmingDelete ? (
@@ -251,12 +263,20 @@ export default function IssueDetailsPage() {
                   <select
                     id="issue-detail-status"
                     value={issue.status}
-                    disabled={isUpdating}
+                    disabled={isUpdating || !canEdit}
                     onChange={(e) => handleStatusChange(e.target.value)}
                     className="w-full rounded-md border border-border bg-surface px-3 py-2 text-sm text-ink focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary disabled:opacity-60"
                   >
                     {ISSUE_STATUS_OPTIONS.map((opt) => (
-                      <option key={opt.value} value={opt.value}>
+                      <option
+                        key={opt.value}
+                        value={opt.value}
+                        disabled={
+                          !isManager &&
+                          ['resolved', 'closed'].includes(opt.value) &&
+                          issue.status !== opt.value
+                        }
+                      >
                         {opt.label}
                       </option>
                     ))}
@@ -269,11 +289,14 @@ export default function IssueDetailsPage() {
                     className="block text-xs font-medium text-ink-secondary mb-1"
                   >
                     Assignee
+                    {!isManager && (
+                      <span className="ml-1 font-normal">(Manager only)</span>
+                    )}
                   </label>
                   <select
                     id="issue-detail-assignee"
                     value={currentAssigneeId}
-                    disabled={isUpdating}
+                    disabled={isUpdating || !isManager}
                     onChange={(e) => handleAssignChange(e.target.value)}
                     className="w-full rounded-md border border-border bg-surface px-3 py-2 text-sm text-ink focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary disabled:opacity-60"
                   >
@@ -334,6 +357,40 @@ export default function IssueDetailsPage() {
               error={commentsError}
               onAddComment={handleAddComment}
             />
+
+            <section className="bg-surface border border-border rounded-lg p-5 shadow-card space-y-3">
+              <div className="flex items-center justify-between">
+                <div className="flex items-center gap-2">
+                  <FileText className="h-4 w-4 text-primary" aria-hidden="true" />
+                  <h2 className="text-sm font-semibold text-ink">Attached Documents</h2>
+                </div>
+                {projectId && (
+                  <Link
+                    to={`/projects/${projectId}/documents`}
+                    className="text-xs font-medium text-primary hover:underline"
+                  >
+                    Manage attachments
+                  </Link>
+                )}
+              </div>
+              {attachments.length === 0 ? (
+                <p className="text-xs text-ink-secondary">
+                  No documents linked to this issue yet.
+                </p>
+              ) : (
+                <ul className="divide-y divide-border border border-border rounded-md">
+                  {attachments.map((doc) => (
+                    <li
+                      key={doc.id}
+                      className="px-3.5 py-2 flex items-center justify-between text-xs"
+                    >
+                      <span className="font-medium text-ink">{doc.name}</span>
+                      <span className="text-ink-secondary">{doc.originalFilename}</span>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </section>
           </>
         ) : null}
       </div>

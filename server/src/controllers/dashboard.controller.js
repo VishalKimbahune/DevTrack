@@ -52,10 +52,32 @@ const getActivity = asyncHandler(async (req, res) => {
   });
 });
 
+const getManagerDashboard = asyncHandler(async (_req, res) => {
+  const dashboard = await dashboardService.getManagerDashboard();
+
+  return sendSuccess(res, {
+    statusCode: 200,
+    message: 'Manager dashboard retrieved successfully',
+    data: dashboard,
+  });
+});
+
+const getEmployeeDashboard = asyncHandler(async (req, res) => {
+  const dashboard = await dashboardService.getEmployeeDashboard(req.user.id);
+
+  return sendSuccess(res, {
+    statusCode: 200,
+    message: 'Employee dashboard retrieved successfully',
+    data: dashboard,
+  });
+});
+
 module.exports = {
   getOverview,
   getProjectsStats,
   getTasksStats,
   getIssuesStats,
   getActivity,
+  getManagerDashboard,
+  getEmployeeDashboard,
 };

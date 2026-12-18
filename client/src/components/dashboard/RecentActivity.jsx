@@ -1,10 +1,23 @@
-import { Activity as ActivityIcon, Bug, CheckSquare, FolderKanban } from 'lucide-react';
+import {
+  Activity as ActivityIcon,
+  Bug,
+  CheckSquare,
+  Clock,
+  FileText,
+  Flag,
+  FolderKanban,
+  TriangleAlert,
+} from 'lucide-react';
 import { formatProjectDate } from '../projects/projectMeta';
 
 const ENTITY_ICONS = {
   project: FolderKanban,
   task: CheckSquare,
   issue: Bug,
+  timesheet: Clock,
+  milestone: Flag,
+  risk: TriangleAlert,
+  document: FileText,
 };
 
 export default function RecentActivity({ activities = [] }) {
@@ -26,7 +39,7 @@ export default function RecentActivity({ activities = [] }) {
           </p>
         </div>
       ) : (
-        <ul className="space-y-3">
+        <ul className="space-y-3 max-h-[340px] overflow-y-auto pr-2">
           {activities.map((activity) => {
             const Icon = ENTITY_ICONS[activity.entityType] || ActivityIcon;
             return (

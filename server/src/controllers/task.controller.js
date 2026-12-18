@@ -3,7 +3,7 @@ const { sendSuccess } = require('../utils/apiResponse');
 const taskService = require('../services/task.service');
 
 const createTask = asyncHandler(async (req, res) => {
-  const task = await taskService.createTask(req.params.projectId, req.user.id, req.body);
+  const task = await taskService.createTask(req.params.projectId, req.user, req.body);
 
   return sendSuccess(res, {
     statusCode: 201,
@@ -38,7 +38,7 @@ const getTaskById = asyncHandler(async (req, res) => {
 });
 
 const updateTask = asyncHandler(async (req, res) => {
-  const task = await taskService.updateTask(req.params.id, req.user.id, req.body);
+  const task = await taskService.updateTask(req.params.id, req.user, req.body);
 
   return sendSuccess(res, {
     statusCode: 200,
@@ -48,7 +48,7 @@ const updateTask = asyncHandler(async (req, res) => {
 });
 
 const updateTaskStatus = asyncHandler(async (req, res) => {
-  const task = await taskService.updateTaskStatus(req.params.id, req.user.id, req.body.status);
+  const task = await taskService.updateTaskStatus(req.params.id, req.user, req.body.status);
 
   return sendSuccess(res, {
     statusCode: 200,
@@ -77,6 +77,30 @@ const deleteTask = asyncHandler(async (req, res) => {
   });
 });
 
+const addComment = asyncHandler(async (req, res) => {
+  const comment = await taskService.addTaskComment(
+    req.params.id,
+    req.user.id,
+    req.body.content
+  );
+
+  return sendSuccess(res, {
+    statusCode: 201,
+    message: 'Comment added successfully',
+    data: { comment },
+  });
+});
+
+const listComments = asyncHandler(async (req, res) => {
+  const comments = await taskService.listTaskComments(req.params.id, req.user.id);
+
+  return sendSuccess(res, {
+    statusCode: 200,
+    message: 'Comments retrieved successfully',
+    data: { comments },
+  });
+});
+
 module.exports = {
   createTask,
   listProjectTasks,
@@ -85,4 +109,6 @@ module.exports = {
   updateTaskStatus,
   assignTask,
   deleteTask,
+  addComment,
+  listComments,
 };

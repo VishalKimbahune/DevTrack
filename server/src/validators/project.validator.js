@@ -31,6 +31,7 @@ const createProjectSchema = {
         .optional()
         .default(''),
       status: z.enum(PROJECT_STATUSES).optional().default('planning'),
+      owner: objectIdSchema.optional(),
       startDate: optionalDateSchema,
       dueDate: optionalDateSchema,
     })
@@ -66,6 +67,7 @@ const updateProjectSchema = {
         .max(1000, 'Description must be at most 1000 characters')
         .optional(),
       status: z.enum(PROJECT_STATUSES).optional(),
+      owner: objectIdSchema.optional(),
       startDate: optionalDateSchema,
       dueDate: optionalDateSchema,
     })

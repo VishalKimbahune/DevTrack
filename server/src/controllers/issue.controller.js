@@ -3,7 +3,7 @@ const { sendSuccess } = require('../utils/apiResponse');
 const issueService = require('../services/issue.service');
 
 const createIssue = asyncHandler(async (req, res) => {
-  const issue = await issueService.createIssue(req.params.projectId, req.user.id, req.body);
+  const issue = await issueService.createIssue(req.params.projectId, req.user, req.body);
 
   return sendSuccess(res, {
     statusCode: 201,
@@ -38,7 +38,7 @@ const getIssueById = asyncHandler(async (req, res) => {
 });
 
 const updateIssue = asyncHandler(async (req, res) => {
-  const issue = await issueService.updateIssue(req.params.id, req.user.id, req.body);
+  const issue = await issueService.updateIssue(req.params.id, req.user, req.body);
 
   return sendSuccess(res, {
     statusCode: 200,
@@ -48,7 +48,7 @@ const updateIssue = asyncHandler(async (req, res) => {
 });
 
 const updateIssueStatus = asyncHandler(async (req, res) => {
-  const issue = await issueService.updateIssueStatus(req.params.id, req.user.id, req.body.status);
+  const issue = await issueService.updateIssueStatus(req.params.id, req.user, req.body.status);
 
   return sendSuccess(res, {
     statusCode: 200,

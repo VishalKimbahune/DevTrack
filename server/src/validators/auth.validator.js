@@ -32,7 +32,21 @@ const loginSchema = {
   }),
 };
 
+const activateAccountSchema = {
+  body: z.object({
+    token: z
+      .string({ required_error: 'Activation token is required' })
+      .trim()
+      .min(10, 'Invalid activation token'),
+    password: z
+      .string({ required_error: 'Password is required' })
+      .min(8, 'Password must be at least 8 characters')
+      .max(128, 'Password must be at most 128 characters'),
+  }),
+};
+
 module.exports = {
   registerSchema,
   loginSchema,
+  activateAccountSchema,
 };

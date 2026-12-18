@@ -11,6 +11,10 @@ const createApp = require('../src/app');
 const { connectDB, disconnectDB } = require('../src/config/db');
 const User = require('../src/models/User.model');
 const { Project } = require('../src/models/Project.model');
+const { Task } = require('../src/models/Task.model');
+const { Issue } = require('../src/models/Issue.model');
+const { IssueComment } = require('../src/models/IssueComment.model');
+const { Activity } = require('../src/models/Activity.model');
 
 function signUserToken(user) {
   return jwt.sign({ sub: user._id.toString(), role: user.role }, process.env.JWT_SECRET, {
@@ -39,16 +43,19 @@ describe('Projects API Integration Tests', () => {
       name: 'Owner Dev',
       email: 'owner@devtrack.test',
       password: 'Password123!',
+      role: 'MANAGER',
     });
     memberUser = await User.create({
       name: 'Member Dev',
       email: 'member@devtrack.test',
       password: 'Password123!',
+      role: 'EMPLOYEE',
     });
     outsiderUser = await User.create({
       name: 'Outsider Dev',
       email: 'outsider@devtrack.test',
       password: 'Password123!',
+      role: 'MANAGER',
     });
 
     ownerToken = signUserToken(ownerUser);
@@ -58,7 +65,14 @@ describe('Projects API Integration Tests', () => {
 
   afterEach(async () => {
     if (mongoose.connection.readyState === 1) {
-      await Promise.all([Project.deleteMany({}), User.deleteMany({})]);
+      await Promise.all([
+        Activity.deleteMany({}),
+        IssueComment.deleteMany({}),
+        Issue.deleteMany({}),
+        Task.deleteMany({}),
+        Project.deleteMany({}),
+        User.deleteMany({}),
+      ]);
     }
   });
 
@@ -397,6 +411,75 @@ describe('Projects API Integration Tests', () => {
 
       expect(removeMemberRes.statusCode).toBe(200);
       expect(removeMemberRes.body.data.project.members).toHaveLength(0);
+    });
+
+    test('unassigns member tasks and issues when member is removed from project', async () => {
+      await request(app)
+        .post(`/api/projects/${project._id}/members`)
+        .set('Authorization', `Bearer ${ownerToken}`)
+        .send({ userId: memberUser._id.toString() });
+
+      const task = await Task.create({
+        title: 'Member task',
+        project: project._id,
+        createdBy: ownerUser._id,
+        assignee: memberUser._id,
+      });
+
+      const issue = await Issue.create({
+        title: 'Member issue',
+        description: 'Assigned to member',
+        project: project._id,
+        reporter: ownerUser._id,
+        assignee: memberUser._id,
+      });
+
+      await request(app)
+        .delete(`/api/projects/${project._id}/members/${memberUser._id}`)
+        .set('Authorization', `Bearer ${ownerToken}`);
+
+      const updatedTask = await Task.findById(task._id);
+      const updatedIssue = await Issue.findById(issue._id);
+      expect(updatedTask.assignee).toBeNull();
+      expect(updatedIssue.assignee).toBeNull();
+    });
+
+    test('cascades project deletion to tasks, issues, comments, and activities', async () => {
+      const task = await Task.create({
+        title: 'Cascade task',
+        project: project._id,
+        createdBy: ownerUser._id,
+      });
+      const issue = await Issue.create({
+        title: 'Cascade issue',
+        description: 'Cascade test',
+        project: project._id,
+        reporter: ownerUser._id,
+      });
+      await IssueComment.create({
+        issue: issue._id,
+        author: ownerUser._id,
+        content: 'Cascade comment',
+      });
+      await Activity.record({
+        userId: ownerUser._id,
+        projectId: project._id,
+        entityType: 'project',
+        entityId: project._id,
+        action: 'PROJECT_CREATED',
+        description: 'Cascade activity',
+      });
+
+      const deleteRes = await request(app)
+        .delete(`/api/projects/${project._id}`)
+        .set('Authorization', `Bearer ${ownerToken}`);
+
+      expect(deleteRes.statusCode).toBe(200);
+      expect(await Task.countDocuments({ project: project._id })).toBe(0);
+      expect(await Issue.countDocuments({ project: project._id })).toBe(0);
+      expect(await IssueComment.countDocuments({ issue: issue._id })).toBe(0);
+      expect(await Activity.countDocuments({ project: project._id })).toBe(0);
+      expect(await Task.findById(task._id)).toBeNull();
     });
   });
 });

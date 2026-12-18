@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { AlertCircle, Loader2, X } from 'lucide-react';
+import useAuth from '../../hooks/useAuth';
 import { getApiErrorMessage } from '../../services/authService';
 import { toDateInputValue } from '../projects/projectMeta';
 import {
@@ -9,8 +10,13 @@ import {
 } from './taskMeta';
 
 export default function TaskForm({ project, initialTask = null, onSubmit, onClose }) {
+  const { user, isManager } = useAuth();
   const isEditing = Boolean(initialTask);
   const participants = getProjectParticipants(project);
+  const canEditAssignee = isManager || !isEditing;
+  const selectableAssignees = isManager
+    ? participants
+    : participants.filter((member) => (member.id || member._id) === user?.id);
 
   const [title, setTitle] = useState(initialTask?.title || '');
   const [description, setDescription] = useState(initialTask?.description || '');
@@ -57,9 +63,12 @@ export default function TaskForm({ project, initialTask = null, onSubmit, onClos
       description: description.trim(),
       status,
       priority,
-      assignee: assignee || null,
       dueDate: dueDate || null,
     };
+
+    if (canEditAssignee) {
+      payload.assignee = assignee || null;
+    }
 
     setIsSubmitting(true);
     try {
@@ -184,20 +193,26 @@ export default function TaskForm({ project, initialTask = null, onSubmit, onClos
             <div>
               <label htmlFor="task-assignee" className="block text-sm font-medium text-ink mb-1.5">
                 Assignee
+                {!isManager && (
+                  <span className="ml-1 text-xs font-normal text-ink-secondary">
+                    {isEditing ? '(Manager only)' : '(Self or unassigned)'}
+                  </span>
+                )}
               </label>
               <select
                 id="task-assignee"
                 name="assignee"
                 value={assignee}
+                disabled={!canEditAssignee}
                 onChange={(e) => setAssignee(e.target.value)}
-                className="w-full rounded-md border border-border bg-surface px-3 py-2 text-sm text-ink focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary"
+                className="w-full rounded-md border border-border bg-surface px-3 py-2 text-sm text-ink focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary disabled:opacity-60"
               >
                 <option value="">Unassigned</option>
-                {participants.map((member) => {
+                {selectableAssignees.map((member) => {
                   const memberId = member.id || member._id;
                   return (
                     <option key={memberId} value={memberId}>
-                      {member.name}
+                      {isManager ? member.name : `Assign to me (${member.name})`}
                     </option>
                   );
                 })}

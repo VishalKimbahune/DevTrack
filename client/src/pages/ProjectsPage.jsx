@@ -9,7 +9,7 @@ import { getApiErrorMessage } from '../services/authService';
 import { createProject, listProjects } from '../services/projectService';
 
 export default function ProjectsPage() {
-  const { user } = useAuth();
+  const { user, isManager } = useAuth();
 
   const [projects, setProjects] = useState([]);
   const [pagination, setPagination] = useState({ page: 1, limit: 9, total: 0, totalPages: 1 });
@@ -81,14 +81,16 @@ export default function ProjectsPage() {
             </p>
           </div>
 
-          <button
-            type="button"
-            onClick={() => setIsCreateOpen(true)}
-            className="inline-flex items-center justify-center gap-2 rounded-md bg-primary px-4 py-2 text-sm font-medium text-white hover:bg-primary-hover transition-colors self-start sm:self-auto"
-          >
-            <Plus className="h-4 w-4" aria-hidden="true" />
-            <span>New Project</span>
-          </button>
+          {isManager && (
+            <button
+              type="button"
+              onClick={() => setIsCreateOpen(true)}
+              className="inline-flex items-center justify-center gap-2 rounded-md bg-primary px-4 py-2 text-sm font-medium text-white hover:bg-primary-hover transition-colors self-start sm:self-auto"
+            >
+              <Plus className="h-4 w-4" aria-hidden="true" />
+              <span>New Project</span>
+            </button>
+          )}
         </div>
 
         <ProjectFilters
@@ -129,7 +131,7 @@ export default function ProjectsPage() {
             pagination={pagination}
             currentUserId={user?.id}
             onPageChange={setPage}
-            onCreateClick={() => setIsCreateOpen(true)}
+            onCreateClick={isManager ? () => setIsCreateOpen(true) : undefined}
             hasActiveFilters={Boolean(search.trim() || status)}
           />
         )}

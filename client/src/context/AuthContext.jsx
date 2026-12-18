@@ -1,5 +1,10 @@
 import { createContext, useCallback, useEffect, useMemo, useState } from 'react';
-import { fetchCurrentUser, loginUser, registerUser } from '../services/authService';
+import {
+  activateAccount,
+  fetchCurrentUser,
+  loginUser,
+  registerUser,
+} from '../services/authService';
 import { clearStoredToken, getStoredToken, setStoredToken } from '../utils/authStorage';
 
 export const AuthContext = createContext(null);
@@ -76,6 +81,14 @@ export function AuthProvider({ children }) {
     return data.user;
   }, []);
 
+  const activate = useCallback(async (payload) => {
+    const data = await activateAccount(payload);
+    setStoredToken(data.token);
+    setToken(data.token);
+    setUser(data.user);
+    return data.user;
+  }, []);
+
   const logout = useCallback(() => {
     clearSession();
   }, [clearSession]);
@@ -85,12 +98,14 @@ export function AuthProvider({ children }) {
       user,
       token,
       isAuthenticated: Boolean(user && token),
+      isManager: user?.role === 'MANAGER',
       isInitializing,
       login,
       register,
+      activate,
       logout,
     }),
-    [user, token, isInitializing, login, register, logout]
+    [user, token, isInitializing, login, register, activate, logout]
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

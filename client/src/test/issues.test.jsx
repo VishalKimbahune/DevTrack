@@ -40,14 +40,14 @@ const ownerUser = {
   id: 'user-owner',
   name: 'Owner Dev',
   email: 'owner@devtrack.test',
-  role: 'user',
+  role: 'MANAGER',
 };
 
 const memberUser = {
   id: 'user-member',
   name: 'Member Dev',
   email: 'member@devtrack.test',
-  role: 'user',
+  role: 'EMPLOYEE',
 };
 
 const sampleProject = {

@@ -21,7 +21,7 @@ import {
 export default function TasksPage() {
   const { projectId } = useParams();
   const navigate = useNavigate();
-  const { user } = useAuth();
+  const { user, isManager } = useAuth();
 
   const [projects, setProjects] = useState([]);
   const [activeProject, setActiveProject] = useState(null);
@@ -347,6 +347,7 @@ export default function TasksPage() {
           task={selectedTask}
           project={activeProject}
           currentUserId={user?.id}
+          isManager={isManager}
           onClose={() => setSelectedTask(null)}
           onEdit={(taskToEdit) => {
             setSelectedTask(null);

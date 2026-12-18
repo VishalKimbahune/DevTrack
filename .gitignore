@@ -13,6 +13,10 @@ build/
 # Testing & coverage
 coverage/
 
+# Uploads
+uploads/
+server/uploads/
+
 # Logs
 logs/
 *.log

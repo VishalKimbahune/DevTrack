@@ -1,12 +1,21 @@
 const { Project } = require('../models/Project.model');
 const { Task } = require('../models/Task.model');
+const { TaskComment } = require('../models/TaskComment.model');
 const { Issue } = require('../models/Issue.model');
 const { IssueComment } = require('../models/IssueComment.model');
+const { TimeEntry } = require('../models/TimeEntry.model');
+const { Timesheet } = require('../models/Timesheet.model');
+const { Milestone } = require('../models/Milestone.model');
+const { ProjectRisk } = require('../models/ProjectRisk.model');
+const { RiskComment } = require('../models/RiskComment.model');
+const { ProjectDocument } = require('../models/ProjectDocument.model');
 const { Activity } = require('../models/Activity.model');
 const User = require('../models/User.model');
 const AppError = require('../utils/AppError');
+const { createNotification } = require('./notification.service');
+const storageService = require('./storage.service');
 
-const SAFE_USER_FIELDS = 'name email role';
+const SAFE_USER_FIELDS = 'name email role employeeId designation';
 
 function escapeRegex(value) {
   return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
@@ -77,13 +86,25 @@ async function populateProject(project) {
 }
 
 async function createProject(userId, payload) {
+  let ownerId = userId;
+  if (payload.owner && payload.owner !== userId) {
+    const targetOwner = await User.findById(payload.owner);
+    if (!targetOwner) {
+      throw new AppError('Assigned project manager not found', 404, 'USER_NOT_FOUND');
+    }
+    if (targetOwner.role !== 'MANAGER') {
+      throw new AppError('Project manager must have the MANAGER role', 400, 'INVALID_PROJECT_MANAGER');
+    }
+    ownerId = targetOwner._id;
+  }
+
   const project = await Project.create({
     name: payload.name,
     description: payload.description || '',
     status: payload.status || 'planning',
     startDate: payload.startDate ?? null,
     dueDate: payload.dueDate ?? null,
-    owner: userId,
+    owner: ownerId,
     members: [],
   });
 
@@ -95,6 +116,19 @@ async function createProject(userId, payload) {
     action: 'PROJECT_CREATED',
     description: `Created project "${project.name}"`,
   });
+
+  if (String(ownerId) !== String(userId)) {
+    await createNotification({
+      recipientId: ownerId,
+      actorId: userId,
+      type: 'project_assigned',
+      title: 'Assigned as project manager',
+      message: `You were assigned to manage "${project.name}".`,
+      resourceType: 'project',
+      resourceId: project._id,
+      link: `/projects/${project._id}`,
+    });
+  }
 
   return populateProject(project);
 }
@@ -166,7 +200,20 @@ async function updateProject(projectId, userId, updates) {
     throw new AppError('Due date cannot be earlier than start date', 400, 'INVALID_DATE_RANGE');
   }
 
-  for (const field of ['name', 'description', 'status', 'startDate', 'dueDate']) {
+  const previousOwnerId = getIdString(project.owner);
+
+  if (updates.owner !== undefined && updates.owner !== previousOwnerId) {
+    const targetOwner = await User.findById(updates.owner);
+    if (!targetOwner) {
+      throw new AppError('Assigned project manager not found', 404, 'USER_NOT_FOUND');
+    }
+    if (targetOwner.role !== 'MANAGER') {
+      throw new AppError('Project manager must have the MANAGER role', 400, 'INVALID_PROJECT_MANAGER');
+    }
+    project.members = project.members.filter((m) => getIdString(m) !== targetOwner._id.toString());
+  }
+
+  for (const field of ['name', 'description', 'status', 'owner', 'startDate', 'dueDate']) {
     if (updates[field] !== undefined) {
       project[field] = updates[field];
     }
@@ -183,6 +230,19 @@ async function updateProject(projectId, userId, updates) {
     description: `Updated project "${project.name}"`,
   });
 
+  if (updates.owner !== undefined && getIdString(project.owner) !== previousOwnerId) {
+    await createNotification({
+      recipientId: project.owner,
+      actorId: userId,
+      type: 'project_assigned',
+      title: 'Assigned as project manager',
+      message: `You were assigned to manage "${project.name}".`,
+      resourceType: 'project',
+      resourceId: project._id,
+      link: `/projects/${project._id}`,
+    });
+  }
+
   return populateProject(project);
 }
 
@@ -194,13 +254,60 @@ async function deleteProject(projectId, userId) {
   }
 
   ensureProjectOwner(project, userId);
-  const projectIssues = await Issue.find({ project: projectId }).select('_id');
+  const [projectIssues, projectTasks] = await Promise.all([
+    Issue.find({ project: projectId }).select('_id'),
+    Task.find({ project: projectId }).select('_id'),
+  ]);
   const issueIds = projectIssues.map((issue) => issue._id);
+  const taskIds = projectTasks.map((task) => task._id);
   if (issueIds.length > 0) {
     await IssueComment.deleteMany({ issue: { $in: issueIds } });
     await Issue.deleteMany({ project: projectId });
   }
-  await Task.deleteMany({ project: projectId });
+  if (taskIds.length > 0) {
+    await TaskComment.deleteMany({ task: { $in: taskIds } });
+    await Task.deleteMany({ project: projectId });
+  }
+  await Milestone.deleteMany({ project: projectId });
+  const projectRisks = await ProjectRisk.find({ project: projectId }).select('_id');
+  if (projectRisks.length > 0) {
+    const riskIds = projectRisks.map((r) => r._id);
+    await RiskComment.deleteMany({ risk: { $in: riskIds } });
+    await ProjectRisk.deleteMany({ project: projectId });
+  }
+  const projectDocs = await ProjectDocument.find({ project: projectId }).select(
+    '_id storageKey storageProvider'
+  );
+  if (projectDocs.length > 0) {
+    await Promise.all(
+      projectDocs.map((doc) =>
+        storageService
+          .deleteFile({ storageKey: doc.storageKey, storageProvider: doc.storageProvider })
+          .catch(() => {})
+      )
+    );
+    await ProjectDocument.deleteMany({ project: projectId });
+  }
+  const projectEntries = await TimeEntry.find({ project: projectId }).select('_id timesheet');
+  if (projectEntries.length > 0) {
+    const entryIds = projectEntries.map((e) => e._id);
+    const affectedSheetIds = Array.from(
+      new Set(projectEntries.map((e) => e.timesheet?.toString()).filter(Boolean))
+    );
+    await TimeEntry.deleteMany({ _id: { $in: entryIds } });
+    for (const sheetId of affectedSheetIds) {
+      const remaining = await TimeEntry.find({ timesheet: sheetId }).select('durationMinutes status');
+      const totalMinutes = remaining
+        .filter((r) => r.status !== 'running')
+        .reduce((sum, r) => sum + (r.durationMinutes || 0), 0);
+      await Timesheet.findByIdAndUpdate(sheetId, {
+        $set: {
+          entries: remaining.map((r) => r._id),
+          totalMinutes,
+        },
+      });
+    }
+  }
   await Activity.deleteMany({ project: projectId });
   await project.deleteOne();
 }
@@ -235,6 +342,27 @@ async function addProjectMember(projectId, userId, { userId: targetUserId, email
   project.members.push(targetUser._id);
   await project.save();
 
+  await Activity.record({
+    userId,
+    projectId: project._id,
+    entityType: 'project',
+    entityId: project._id,
+    action: 'PROJECT_MEMBER_ADDED',
+    description: `Added ${targetUser.name} to project "${project.name}"`,
+    metadata: { memberId: targetId },
+  });
+
+  await createNotification({
+    recipientId: targetUser._id,
+    actorId: userId,
+    type: 'project_assigned',
+    title: 'Added to project',
+    message: `You have been added to project "${project.name}".`,
+    resourceType: 'project',
+    resourceId: project._id,
+    link: `/projects/${project._id}`,
+  });
+
   return populateProject(project);
 }
 
@@ -257,7 +385,21 @@ async function removeProjectMember(projectId, userId, memberUserId) {
   }
 
   project.members = project.members.filter((memberId) => getIdString(memberId) !== memberUserId);
-  await project.save();
+  await Promise.all([
+    project.save(),
+    Task.updateMany({ project: projectId, assignee: memberUserId }, { $set: { assignee: null } }),
+    Issue.updateMany({ project: projectId, assignee: memberUserId }, { $set: { assignee: null } }),
+  ]);
+
+  await Activity.record({
+    userId,
+    projectId: project._id,
+    entityType: 'project',
+    entityId: project._id,
+    action: 'PROJECT_MEMBER_REMOVED',
+    description: `Removed member from project "${project.name}"`,
+    metadata: { memberId: memberUserId },
+  });
 
   return populateProject(project);
 }

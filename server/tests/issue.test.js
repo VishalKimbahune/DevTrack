@@ -45,21 +45,25 @@ describe('Issues & Comments API Integration Tests', () => {
       name: 'Owner Dev',
       email: 'owner@devtrack.test',
       password: 'Password123!',
+      role: 'MANAGER',
     });
     memberUser = await User.create({
       name: 'Member One',
       email: 'member1@devtrack.test',
       password: 'Password123!',
+      role: 'EMPLOYEE',
     });
     secondMemberUser = await User.create({
       name: 'Member Two',
       email: 'member2@devtrack.test',
       password: 'Password123!',
+      role: 'EMPLOYEE',
     });
     outsiderUser = await User.create({
       name: 'Outsider Dev',
       email: 'outsider@devtrack.test',
       password: 'Password123!',
+      role: 'MANAGER',
     });
 
     ownerToken = signUserToken(ownerUser);
@@ -109,7 +113,6 @@ describe('Issues & Comments API Integration Tests', () => {
           type: 'bug',
           severity: 'high',
           status: 'open',
-          assignee: secondMemberUser._id.toString(),
           dueDate: '2026-12-29',
         });
 
@@ -126,14 +129,10 @@ describe('Issues & Comments API Integration Tests', () => {
             id: memberUser._id.toString(),
             email: 'member1@devtrack.test',
           }),
-          assignee: expect.objectContaining({
-            id: secondMemberUser._id.toString(),
-            email: 'member2@devtrack.test',
-          }),
+          assignee: null,
         })
       );
       expect(res.body.data.issue.reporter.password).toBeUndefined();
-      expect(res.body.data.issue.assignee.password).toBeUndefined();
     });
 
     test('validates required fields and rejects invalid issue payloads', async () => {
@@ -295,7 +294,7 @@ describe('Issues & Comments API Integration Tests', () => {
 
       const statusRes = await request(app)
         .patch(`/api/issues/${issue._id}/status`)
-        .set('Authorization', `Bearer ${secondMemberToken}`)
+        .set('Authorization', `Bearer ${ownerToken}`)
         .send({ status: 'resolved' });
 
       expect(statusRes.statusCode).toBe(200);

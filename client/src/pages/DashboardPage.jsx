@@ -1,13 +1,18 @@
 import { useCallback, useEffect, useState } from 'react';
 import {
   AlertCircle,
+  AlertTriangle,
+  Bell,
   Bug,
   CalendarClock,
   CheckCircle2,
   Clock,
+  Flag,
   FolderKanban,
   ListTodo,
   RefreshCw,
+  ShieldAlert,
+  Users,
 } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import AppShell from '../components/AppShell';
@@ -20,7 +25,11 @@ import { formatProjectDate } from '../components/projects/projectMeta';
 import { TaskPriorityBadge } from '../components/tasks/taskMeta';
 import useAuth from '../hooks/useAuth';
 import { getApiErrorMessage } from '../services/authService';
-import { getAllDashboardData } from '../services/dashboardService';
+import {
+  getAllDashboardData,
+  getEmployeeDashboard,
+  getManagerDashboard,
+} from '../services/dashboardService';
 
 function DashboardSkeleton() {
   return (
@@ -72,7 +81,8 @@ function TaskDeadlineList({ title, emptyText, tasks, badgeLabel, isOverdue = fal
                   {task.title}
                 </Link>
                 <p className="text-xs text-ink-secondary truncate">
-                  {task.project?.name || 'Project'} · {task.assignee?.name || 'Unassigned'}
+                  {task.project?.name || 'Project'}
+                  {task.assignee?.name ? ` · ${task.assignee.name}` : ''}
                 </p>
               </div>
 
@@ -97,32 +107,340 @@ function TaskDeadlineList({ title, emptyText, tasks, badgeLabel, isOverdue = fal
   );
 }
 
+function ManagerWorkforceWidgets({ managerData }) {
+  const departments = managerData?.departmentWorkload || [];
+  const employees = managerData?.employeeWorkload || [];
+  const projectHealth = managerData?.projectHealth || [];
+
+  return (
+    <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+      <section className="bg-surface border border-border rounded-lg p-6 shadow-card space-y-4">
+        <div className="flex items-center justify-between">
+          <h2 className="text-base font-semibold text-ink">Department Workload</h2>
+          <Link to="/teams" className="text-xs font-medium text-primary hover:underline">
+            Manage
+          </Link>
+        </div>
+
+        {departments.length === 0 ? (
+          <p className="text-sm text-ink-secondary">No active departments configured.</p>
+        ) : (
+          <ul className="divide-y divide-border border border-border rounded-md">
+            {departments.map((dept) => (
+              <li key={dept.id} className="px-3.5 py-2.5 flex items-center justify-between text-sm">
+                <div>
+                  <p className="font-medium text-ink">{dept.name}</p>
+                  <p className="text-xs text-ink-secondary">{dept.employeeCount} employees</p>
+                </div>
+                <span className="rounded bg-primary-soft px-2 py-0.5 text-xs font-medium text-primary">
+                  {dept.openTasksCount} open tasks
+                </span>
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
+
+      <section className="bg-surface border border-border rounded-lg p-6 shadow-card space-y-4">
+        <div className="flex items-center justify-between">
+          <h2 className="text-base font-semibold text-ink">Employee Workload</h2>
+          <Link to="/employees" className="text-xs font-medium text-primary hover:underline">
+            Directory
+          </Link>
+        </div>
+
+        {employees.length === 0 ? (
+          <p className="text-sm text-ink-secondary">No active employees found.</p>
+        ) : (
+          <ul className="divide-y divide-border border border-border rounded-md">
+            {employees.slice(0, 6).map((emp) => (
+              <li key={emp.id} className="px-3.5 py-2.5 flex items-center justify-between gap-2 text-sm">
+                <div className="min-w-0">
+                  <Link
+                    to={`/employees/${emp.id}`}
+                    className="font-medium text-ink hover:text-primary truncate block"
+                  >
+                    {emp.name}
+                  </Link>
+                  <p className="text-xs text-ink-secondary truncate">
+                    {emp.designation || emp.role}
+                  </p>
+                </div>
+                <span className="text-xs text-ink-secondary tabular-nums shrink-0">
+                  {emp.openTasks} open · {emp.completedTasks} done
+                </span>
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
+
+      <section className="bg-surface border border-border rounded-lg p-6 shadow-card space-y-4">
+        <div className="flex items-center justify-between">
+          <h2 className="text-base font-semibold text-ink">Project Health</h2>
+          <Link to="/projects" className="text-xs font-medium text-primary hover:underline">
+            All projects
+          </Link>
+        </div>
+
+        {projectHealth.length === 0 ? (
+          <p className="text-sm text-ink-secondary">No projects available.</p>
+        ) : (
+          <ul className="divide-y divide-border border border-border rounded-md">
+            {projectHealth.slice(0, 6).map((proj) => (
+              <li key={proj.id} className="px-3.5 py-2.5 flex items-center justify-between gap-2 text-sm">
+                <div className="min-w-0">
+                  <Link
+                    to={`/projects/${proj.id}`}
+                    className="font-medium text-ink hover:text-primary truncate block"
+                  >
+                    {proj.name}
+                  </Link>
+                  <p className="text-xs text-ink-secondary">
+                    {proj.overdueTasks} overdue · {proj.openCriticalIssues} critical
+                  </p>
+                </div>
+                <span
+                  className={`rounded border px-2 py-0.5 text-xs font-medium capitalize shrink-0 ${
+                    proj.healthStatus === 'at-risk'
+                      ? 'bg-red-50 text-red-700 border-red-200'
+                      : proj.healthStatus === 'completed'
+                        ? 'bg-emerald-50 text-emerald-800 border-emerald-200'
+                        : 'bg-primary-soft text-primary border-primary/20'
+                  }`}
+                >
+                  {proj.healthStatus}
+                </span>
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
+    </div>
+  );
+}
+
+function ManagerOperationsWidgets({ managerData }) {
+  const metrics = managerData?.metrics || {};
+  const teamHours = managerData?.teamWorkingHoursSummary || [];
+  const upcomingMilestones = managerData?.upcomingMilestones || [];
+
+  return (
+    <div className="space-y-6">
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+        <StatCard
+          label="Pending Approvals"
+          value={metrics.pendingTimesheetApprovals ?? 0}
+          helper={`${metrics.totalApprovedHours ?? 0}h approved overall`}
+          icon={Clock}
+          tone="accent"
+        />
+        <StatCard
+          label="Upcoming Milestones"
+          value={metrics.upcomingMilestonesCount ?? 0}
+          helper={`${metrics.overdueMilestonesCount ?? 0} overdue milestones`}
+          icon={Flag}
+        />
+        <StatCard
+          label="Critical Risks"
+          value={metrics.openCriticalRisks ?? 0}
+          helper="Open critical severity risks"
+          icon={ShieldAlert}
+          tone="danger"
+        />
+        <StatCard
+          label="Unresolved Blockers"
+          value={metrics.unresolvedBlockers ?? 0}
+          helper="Active delivery blockers"
+          icon={AlertTriangle}
+          tone="danger"
+        />
+      </div>
+
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        <section className="bg-surface border border-border rounded-lg p-6 shadow-card space-y-4">
+          <div className="flex items-center justify-between">
+            <h2 className="text-base font-semibold text-ink">Team Working Hours</h2>
+            <Link to="/timesheets" className="text-xs font-medium text-primary hover:underline">
+              Review timesheets
+            </Link>
+          </div>
+
+          {teamHours.length === 0 ? (
+            <p className="text-sm text-ink-secondary">No approved team hours recorded yet.</p>
+          ) : (
+            <ul className="divide-y divide-border border border-border rounded-md">
+              {teamHours.map((item) => (
+                <li
+                  key={item.id}
+                  className="px-3.5 py-2.5 flex items-center justify-between text-sm"
+                >
+                  <div>
+                    <p className="font-medium text-ink">{item.name}</p>
+                    <p className="text-xs text-ink-secondary">{item.timesheetCount} approved sheets</p>
+                  </div>
+                  <span className="rounded bg-primary-soft px-2 py-0.5 text-xs font-medium text-primary">
+                    {item.approvedHours}h approved
+                  </span>
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
+
+        <section className="bg-surface border border-border rounded-lg p-6 shadow-card space-y-4">
+          <div className="flex items-center justify-between">
+            <h2 className="text-base font-semibold text-ink">Upcoming Milestones</h2>
+            <Link to="/milestones" className="text-xs font-medium text-primary hover:underline">
+              View timeline
+            </Link>
+          </div>
+
+          {upcomingMilestones.length === 0 ? (
+            <p className="text-sm text-ink-secondary">No upcoming milestones in the next 14 days.</p>
+          ) : (
+            <ul className="divide-y divide-border border border-border rounded-md">
+              {upcomingMilestones.map((ms) => (
+                <li key={ms.id} className="px-3.5 py-2.5 flex items-center justify-between text-sm">
+                  <div className="min-w-0">
+                    <Link
+                      to={`/milestones/${ms.id}`}
+                      className="font-medium text-ink hover:text-primary truncate block"
+                    >
+                      {ms.name}
+                    </Link>
+                    <p className="text-xs text-ink-secondary truncate">
+                      {ms.project?.name || 'Project'} · {ms.status}
+                    </p>
+                  </div>
+                  <span className="text-xs text-ink-secondary shrink-0">
+                    {formatProjectDate(ms.dueDate)}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
+      </div>
+    </div>
+  );
+}
+
+function EmployeeOperationsWidgets({ employeeData }) {
+  const metrics = employeeData?.metrics || {};
+  const milestones = employeeData?.assignedMilestones || [];
+  const blockers = employeeData?.personalOpenBlockers || [];
+
+  return (
+    <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+      <section className="bg-surface border border-border rounded-lg p-6 shadow-card space-y-3">
+        <div className="flex items-center justify-between">
+          <h2 className="text-base font-semibold text-ink">My Time &amp; Submission</h2>
+          <Link to="/timesheets" className="text-xs font-medium text-primary hover:underline">
+            Open timesheet
+          </Link>
+        </div>
+        <div className="grid grid-cols-2 gap-3 text-center pt-1">
+          <div className="rounded border border-border bg-canvas p-3">
+            <p className="text-lg font-semibold text-ink">{metrics.todayLoggedHours ?? 0}h</p>
+            <p className="text-xs text-ink-secondary">Today</p>
+          </div>
+          <div className="rounded border border-border bg-canvas p-3">
+            <p className="text-lg font-semibold text-ink">{metrics.weeklyLoggedHours ?? 0}h</p>
+            <p className="text-xs text-ink-secondary">This Week</p>
+          </div>
+        </div>
+        <p className="text-xs text-ink-secondary">
+          Weekly sheet status:{' '}
+          <strong className="text-ink capitalize">
+            {metrics.timesheetSubmissionStatus || 'draft'}
+          </strong>
+        </p>
+      </section>
+
+      <section className="bg-surface border border-border rounded-lg p-6 shadow-card space-y-3">
+        <div className="flex items-center justify-between">
+          <h2 className="text-base font-semibold text-ink">Assigned Milestones</h2>
+          <Link to="/milestones" className="text-xs font-medium text-primary hover:underline">
+            All milestones
+          </Link>
+        </div>
+        {milestones.length === 0 ? (
+          <p className="text-sm text-ink-secondary">No active milestones assigned to you.</p>
+        ) : (
+          <ul className="divide-y divide-border border border-border rounded-md">
+            {milestones.map((ms) => (
+              <li key={ms.id} className="px-3 py-2 flex items-center justify-between text-xs">
+                <Link to={`/milestones/${ms.id}`} className="font-medium text-ink hover:text-primary truncate">
+                  {ms.name}
+                </Link>
+                <span className="text-ink-secondary shrink-0">{formatProjectDate(ms.dueDate)}</span>
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
+
+      <section className="bg-surface border border-border rounded-lg p-6 shadow-card space-y-3">
+        <div className="flex items-center justify-between">
+          <h2 className="text-base font-semibold text-ink">Personal Open Blockers</h2>
+          <Link to="/risks" className="text-xs font-medium text-primary hover:underline">
+            Risk register
+          </Link>
+        </div>
+        {blockers.length === 0 ? (
+          <p className="text-sm text-ink-secondary">No unresolved blockers assigned to you.</p>
+        ) : (
+          <ul className="divide-y divide-border border border-border rounded-md">
+            {blockers.map((b) => (
+              <li key={b.id} className="px-3 py-2 flex items-center justify-between text-xs">
+                <Link to={`/risks/${b.id}`} className="font-medium text-ink hover:text-primary truncate">
+                  {b.title}
+                </Link>
+                <span className="capitalize text-red-700 font-medium shrink-0">{b.severity}</span>
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
+    </div>
+  );
+}
+
 export default function DashboardPage() {
-  const { user } = useAuth();
+  const { user, isManager } = useAuth();
 
   const [data, setData] = useState(null);
+  const [roleData, setRoleData] = useState(null);
   const [isLoading, setIsLoading] = useState(true);
   const [isRefreshing, setIsRefreshing] = useState(false);
   const [errorMessage, setErrorMessage] = useState('');
 
-  const loadDashboard = useCallback(async (isManualRefresh = false) => {
-    if (isManualRefresh) {
-      setIsRefreshing(true);
-    } else {
-      setIsLoading(true);
-    }
-    setErrorMessage('');
+  const loadDashboard = useCallback(
+    async (isManualRefresh = false) => {
+      if (isManualRefresh) {
+        setIsRefreshing(true);
+      } else {
+        setIsLoading(true);
+      }
+      setErrorMessage('');
 
-    try {
-      const result = await getAllDashboardData();
-      setData(result);
-    } catch (error) {
-      setErrorMessage(getApiErrorMessage(error, 'Failed to load dashboard analytics.'));
-    } finally {
-      setIsLoading(false);
-      setIsRefreshing(false);
-    }
-  }, []);
+      try {
+        const [baseData, roleSpecificData] = await Promise.all([
+          getAllDashboardData(),
+          isManager ? getManagerDashboard() : getEmployeeDashboard(),
+        ]);
+        setData(baseData);
+        setRoleData(roleSpecificData || null);
+      } catch (error) {
+        setErrorMessage(getApiErrorMessage(error, 'Failed to load dashboard analytics.'));
+      } finally {
+        setIsLoading(false);
+        setIsRefreshing(false);
+      }
+    },
+    [isManager]
+  );
 
   useEffect(() => {
     loadDashboard(false);
@@ -132,7 +450,10 @@ export default function DashboardPage() {
   const projectsData = data?.projectsData;
   const tasksData = data?.tasksData;
   const issuesData = data?.issuesData;
-  const activities = data?.activities || [];
+  const activities =
+    (isManager ? roleData?.recentActivity : roleData?.myRecentActivity) ||
+    data?.activities ||
+    [];
 
   return (
     <AppShell>
@@ -143,7 +464,9 @@ export default function DashboardPage() {
               Welcome back, {user?.name || 'Developer'}
             </h1>
             <p className="mt-1 text-sm text-ink-secondary">
-              Project delivery metrics, task progress, and open issues across your workspace.
+              {isManager
+                ? 'Company-wide project operations, workforce workload, and delivery risk overview.'
+                : 'Your assigned tasks, upcoming deadlines, active projects, and notifications.'}
             </p>
           </div>
 
@@ -182,34 +505,74 @@ export default function DashboardPage() {
           </div>
         ) : (
           <>
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-              <StatCard
-                label="Total Projects"
-                value={overview?.totalProjects ?? 0}
-                helper={`${overview?.activeProjects ?? 0} active · ${overview?.completedProjects ?? 0} completed`}
-                icon={FolderKanban}
-              />
-              <StatCard
-                label="Task Completion"
-                value={`${overview?.taskCompletionPercentage ?? 0}%`}
-                helper={`${overview?.completedTasks ?? 0} of ${overview?.totalTasks ?? 0} tasks done`}
-                icon={CheckCircle2}
-              />
-              <StatCard
-                label="Pending Tasks"
-                value={overview?.pendingTasks ?? 0}
-                helper={`${overview?.inProgressTasks ?? 0} currently in progress`}
-                icon={ListTodo}
-                tone="accent"
-              />
-              <StatCard
-                label="Open Issues"
-                value={overview?.openIssues ?? 0}
-                helper={`${overview?.criticalIssues ?? 0} critical · ${overview?.totalIssues ?? 0} total`}
-                icon={Bug}
-                tone="danger"
-              />
-            </div>
+            {isManager ? (
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+                <StatCard
+                  label="Total Employees"
+                  value={roleData?.metrics?.totalEmployees ?? 0}
+                  helper={`${roleData?.metrics?.activeEmployees ?? 0} active workforce`}
+                  icon={Users}
+                />
+                <StatCard
+                  label="Active Projects"
+                  value={roleData?.metrics?.activeProjects ?? overview?.activeProjects ?? 0}
+                  helper={`${roleData?.metrics?.projectsAtRisk ?? 0} projects at risk`}
+                  icon={AlertTriangle}
+                  tone="accent"
+                />
+                <StatCard
+                  label="Completed Tasks"
+                  value={roleData?.metrics?.completedTasks ?? overview?.completedTasks ?? 0}
+                  helper={`${roleData?.metrics?.overdueTasks ?? 0} overdue across projects`}
+                  icon={CheckCircle2}
+                />
+                <StatCard
+                  label="Open Critical Issues"
+                  value={roleData?.metrics?.openCriticalIssues ?? overview?.criticalIssues ?? 0}
+                  helper={`${overview?.openIssues ?? 0} open issues total`}
+                  icon={Bug}
+                  tone="danger"
+                />
+              </div>
+            ) : (
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+                <StatCard
+                  label="Total Projects"
+                  value={overview?.totalProjects ?? 0}
+                  helper={`${overview?.activeProjects ?? 0} active · ${overview?.completedProjects ?? 0} completed`}
+                  icon={FolderKanban}
+                />
+                <StatCard
+                  label="Task Completion"
+                  value={`${overview?.taskCompletionPercentage ?? 0}%`}
+                  helper={`${overview?.completedTasks ?? 0} of ${overview?.totalTasks ?? 0} tasks done`}
+                  icon={CheckCircle2}
+                />
+                <StatCard
+                  label="Pending Tasks"
+                  value={overview?.pendingTasks ?? 0}
+                  helper={`${roleData?.metrics?.assignedTasksCount ?? 0} assigned to me`}
+                  icon={ListTodo}
+                  tone="accent"
+                />
+                <StatCard
+                  label="Open Issues"
+                  value={overview?.openIssues ?? 0}
+                  helper={`${roleData?.metrics?.unreadNotificationsCount ?? 0} unread alerts`}
+                  icon={Bell}
+                  tone="danger"
+                />
+              </div>
+            )}
+
+            {isManager && roleData && (
+              <>
+                <ManagerWorkforceWidgets managerData={roleData} />
+                <ManagerOperationsWidgets managerData={roleData} />
+              </>
+            )}
+
+            {!isManager && roleData && <EmployeeOperationsWidgets employeeData={roleData} />}
 
             <DashboardCharts
               tasksByStatus={tasksData?.tasksByStatus}
@@ -232,7 +595,7 @@ export default function DashboardPage() {
                   <div className="flex items-center gap-2">
                     <CalendarClock className="h-4 w-4 text-primary" aria-hidden="true" />
                     <h2 className="text-base font-semibold text-ink">
-                      Upcoming &amp; Overdue Tasks
+                      {isManager ? 'Upcoming & Overdue Tasks' : 'My Deadlines & Assigned Work'}
                     </h2>
                   </div>
                   <Link to="/tasks" className="text-xs font-medium text-primary hover:underline">
@@ -244,14 +607,18 @@ export default function DashboardPage() {
                   <TaskDeadlineList
                     title="Overdue"
                     emptyText="No overdue tasks right now."
-                    tasks={tasksData?.overdueTasks || []}
+                    tasks={
+                      (!isManager && roleData?.overdueTasks) || tasksData?.overdueTasks || []
+                    }
                     badgeLabel="Overdue"
                     isOverdue
                   />
                   <TaskDeadlineList
                     title="Due Within 7 Days"
                     emptyText="No upcoming deadlines this week."
-                    tasks={tasksData?.dueSoonTasks || []}
+                    tasks={
+                      (!isManager && roleData?.tasksDueSoon) || tasksData?.dueSoonTasks || []
+                    }
                     badgeLabel="Upcoming"
                   />
                 </div>

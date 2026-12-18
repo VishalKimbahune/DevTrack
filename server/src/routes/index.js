@@ -1,20 +1,41 @@
 const express = require('express');
 const healthRoutes = require('./health.routes');
 const authRoutes = require('./auth.routes');
+const dashboardRoutes = require('./dashboard.routes');
 const projectRoutes = require('./project.routes');
 const { projectTaskRouter, taskRouter } = require('./task.routes');
 const { projectIssueRouter, issueRouter } = require('./issue.routes');
-const dashboardRoutes = require('./dashboard.routes');
+const { projectMilestoneRouter, milestoneRouter } = require('./milestone.routes');
+const { projectRiskRouter, riskRouter } = require('./risk.routes');
+const { projectDocumentRouter, documentRouter } = require('./document.routes');
+const departmentRoutes = require('./department.routes');
+const teamRoutes = require('./team.routes');
+const employeeRoutes = require('./employee.routes');
+const notificationRoutes = require('./notification.routes');
+const auditRoutes = require('./audit.routes');
+const timesheetRoutes = require('./timesheet.routes');
 
 const router = express.Router();
 
 router.use('/health', healthRoutes);
 router.use('/auth', authRoutes);
 router.use('/dashboard', dashboardRoutes);
+router.use('/departments', departmentRoutes);
+router.use('/teams', teamRoutes);
+router.use('/employees', employeeRoutes);
+router.use('/notifications', notificationRoutes);
+router.use('/audit-logs', auditRoutes);
+router.use('/timesheets', timesheetRoutes);
 router.use('/projects/:projectId/tasks', projectTaskRouter);
 router.use('/projects/:projectId/issues', projectIssueRouter);
+router.use('/projects/:projectId/milestones', projectMilestoneRouter);
+router.use('/projects/:projectId/risks', projectRiskRouter);
+router.use('/projects/:projectId/documents', projectDocumentRouter);
 router.use('/projects', projectRoutes);
 router.use('/tasks', taskRouter);
 router.use('/issues', issueRouter);
+router.use('/milestones', milestoneRouter);
+router.use('/risks', riskRouter);
+router.use('/documents', documentRouter);
 
 module.exports = router;

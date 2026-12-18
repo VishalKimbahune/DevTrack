@@ -5,9 +5,12 @@ import {
   Bug,
   Calendar,
   CheckSquare,
+  FileText,
+  Flag,
   Loader2,
   Pencil,
   Trash2,
+  TriangleAlert,
   UserPlus,
   Users,
 } from 'lucide-react';
@@ -28,7 +31,7 @@ import {
 export default function ProjectDetailsPage() {
   const { id } = useParams();
   const navigate = useNavigate();
-  const { user } = useAuth();
+  const { user, isManager } = useAuth();
 
   const [project, setProject] = useState(null);
   const [isLoading, setIsLoading] = useState(true);
@@ -60,7 +63,7 @@ export default function ProjectDetailsPage() {
   }, [loadProject]);
 
   const ownerId = project?.owner?.id || project?.owner?._id;
-  const isOwner = Boolean(user?.id && ownerId && user.id === ownerId);
+  const isOwner = Boolean(isManager && user?.id && ownerId && user.id === ownerId);
 
   async function handleUpdateProject(payload) {
     const updated = await updateProject(id, payload);
@@ -175,6 +178,30 @@ export default function ProjectDetailsPage() {
                   >
                     <Bug className="h-3.5 w-3.5" aria-hidden="true" />
                     <span>Issues</span>
+                  </Link>
+
+                  <Link
+                    to={`/projects/${project.id}/milestones`}
+                    className="inline-flex items-center gap-1.5 rounded-md border border-border bg-surface px-3 py-1.5 text-sm font-medium text-ink hover:bg-canvas transition-colors"
+                  >
+                    <Flag className="h-3.5 w-3.5" aria-hidden="true" />
+                    <span>Milestones</span>
+                  </Link>
+
+                  <Link
+                    to={`/projects/${project.id}/risks`}
+                    className="inline-flex items-center gap-1.5 rounded-md border border-border bg-surface px-3 py-1.5 text-sm font-medium text-ink hover:bg-canvas transition-colors"
+                  >
+                    <TriangleAlert className="h-3.5 w-3.5" aria-hidden="true" />
+                    <span>Risks</span>
+                  </Link>
+
+                  <Link
+                    to={`/projects/${project.id}/documents`}
+                    className="inline-flex items-center gap-1.5 rounded-md border border-border bg-surface px-3 py-1.5 text-sm font-medium text-ink hover:bg-canvas transition-colors"
+                  >
+                    <FileText className="h-3.5 w-3.5" aria-hidden="true" />
+                    <span>Docs</span>
                   </Link>
 
                   {isOwner && (

@@ -1,6 +1,17 @@
 const mongoose = require('mongoose');
 
-const ACTIVITY_ENTITY_TYPES = ['project', 'task', 'issue'];
+const ACTIVITY_ENTITY_TYPES = [
+  'project',
+  'task',
+  'issue',
+  'employee',
+  'department',
+  'team',
+  'timesheet',
+  'milestone',
+  'risk',
+  'document',
+];
 
 const activitySchema = new mongoose.Schema(
   {
@@ -12,7 +23,7 @@ const activitySchema = new mongoose.Schema(
     project: {
       type: mongoose.Schema.Types.ObjectId,
       ref: 'Project',
-      required: [true, 'Activity project is required'],
+      default: null,
     },
     entityType: {
       type: String,
@@ -34,6 +45,10 @@ const activitySchema = new mongoose.Schema(
       required: [true, 'Description is required'],
       trim: true,
       maxlength: 300,
+    },
+    metadata: {
+      type: mongoose.Schema.Types.Mixed,
+      default: {},
     },
   },
   {
@@ -59,15 +74,17 @@ const activitySchema = new mongoose.Schema(
 
 activitySchema.index({ project: 1, createdAt: -1 });
 activitySchema.index({ user: 1, createdAt: -1 });
-activitySchema.index({ entityType: 1, entityId: 1 });
+activitySchema.index({ entityType: 1, createdAt: -1 });
+activitySchema.index({ createdAt: -1 });
 
 activitySchema.statics.record = async function recordActivity({
   userId,
-  projectId,
+  projectId = null,
   entityType,
   entityId,
   action,
   description,
+  metadata = {},
 }) {
   return this.create({
     user: userId,
@@ -76,6 +93,7 @@ activitySchema.statics.record = async function recordActivity({
     entityId,
     action,
     description,
+    metadata,
   });
 };
 

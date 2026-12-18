@@ -7,6 +7,14 @@ export default {
         canvas: '#F7F8F6',
         surface: '#FFFFFF',
         sidebar: '#F0F2EF',
+        nav: {
+          DEFAULT: '#1B2A22',
+          hover: '#24372D',
+          active: '#2C4437',
+          border: '#2D4036',
+          text: '#E6ECE8',
+          muted: '#99A89F',
+        },
         primary: {
           DEFAULT: '#355C4A',
           hover: '#2B4B3C',

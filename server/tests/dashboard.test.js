@@ -13,6 +13,10 @@ const User = require('../src/models/User.model');
 const { Project } = require('../src/models/Project.model');
 const { Task } = require('../src/models/Task.model');
 const { Issue } = require('../src/models/Issue.model');
+const { Milestone } = require('../src/models/Milestone.model');
+const { ProjectRisk } = require('../src/models/ProjectRisk.model');
+const { TimeEntry } = require('../src/models/TimeEntry.model');
+const { Timesheet } = require('../src/models/Timesheet.model');
 const { Activity } = require('../src/models/Activity.model');
 
 function signUserToken(user) {
@@ -42,16 +46,19 @@ describe('Dashboard & Analytics API Integration Tests', () => {
       name: 'Owner Dev',
       email: 'owner@devtrack.test',
       password: 'Password123!',
+      role: 'MANAGER',
     });
     memberUser = await User.create({
       name: 'Member Dev',
       email: 'member@devtrack.test',
       password: 'Password123!',
+      role: 'EMPLOYEE',
     });
     outsiderUser = await User.create({
       name: 'Outsider Dev',
       email: 'outsider@devtrack.test',
       password: 'Password123!',
+      role: 'MANAGER',
     });
 
     ownerToken = signUserToken(ownerUser);
@@ -63,6 +70,10 @@ describe('Dashboard & Analytics API Integration Tests', () => {
     if (mongoose.connection.readyState === 1) {
       await Promise.all([
         Activity.deleteMany({}),
+        TimeEntry.deleteMany({}),
+        Timesheet.deleteMany({}),
+        ProjectRisk.deleteMany({}),
+        Milestone.deleteMany({}),
         Issue.deleteMany({}),
         Task.deleteMany({}),
         Project.deleteMany({}),
@@ -348,8 +359,8 @@ describe('Dashboard & Analytics API Integration Tests', () => {
 
     const createTaskRes = await request(app)
       .post(`/api/projects/${sharedProjectId}/tasks`)
-      .set('Authorization', `Bearer ${memberToken}`)
-      .send({ title: 'Verify webhook signature' });
+      .set('Authorization', `Bearer ${ownerToken}`)
+      .send({ title: 'Verify webhook signature', assignee: memberUser._id.toString() });
     const taskId = createTaskRes.body.data.task.id;
 
     await request(app)
@@ -382,5 +393,83 @@ describe('Dashboard & Analytics API Integration Tests', () => {
       false
     );
     expect(memberActivityRes.body.data.activities[0].user.password).toBeUndefined();
+  });
+
+  test('computes Phase 2 manager and employee operational dashboard metrics', async () => {
+    const project = await Project.create({
+      name: 'Ops Delivery',
+      status: 'active',
+      owner: ownerUser._id,
+      members: [memberUser._id],
+    });
+
+    const todayStr = new Date().toISOString().slice(0, 10);
+    const tomorrow = new Date(Date.now() + 2 * 24 * 60 * 60 * 1000);
+    const yesterday = new Date(Date.now() - 2 * 24 * 60 * 60 * 1000);
+
+    // Log 120m today via API for memberUser and submit timesheet
+    await request(app)
+      .post('/api/timesheets/entries')
+      .set('Authorization', `Bearer ${memberToken}`)
+      .send({
+        project: project._id.toString(),
+        description: 'Phase 2 dashboard aggregation work',
+        date: todayStr,
+        durationMinutes: 120,
+      });
+    await request(app)
+      .post('/api/timesheets/submit')
+      .set('Authorization', `Bearer ${memberToken}`)
+      .send({});
+
+    // Create 1 upcoming milestone (owned by member) + 1 overdue milestone
+    await Milestone.create([
+      {
+        project: project._id,
+        name: 'Release RC1',
+        dueDate: tomorrow,
+        status: 'in-progress',
+        owner: memberUser._id,
+      },
+      {
+        project: project._id,
+        name: 'Late Audit',
+        dueDate: yesterday,
+        status: 'overdue',
+        owner: ownerUser._id,
+      },
+    ]);
+
+    // Create 1 critical blocker assigned to member
+    await ProjectRisk.create({
+      project: project._id,
+      title: 'Production cluster block',
+      description: 'Need network whitelist',
+      type: 'blocker',
+      probability: 'high',
+      impact: 'critical',
+      owner: memberUser._id,
+      reportedBy: memberUser._id,
+    });
+
+    const mgrRes = await request(app)
+      .get('/api/dashboard/manager')
+      .set('Authorization', `Bearer ${ownerToken}`);
+    expect(mgrRes.statusCode).toBe(200);
+    expect(mgrRes.body.data.metrics.pendingTimesheetApprovals).toBe(1);
+    expect(mgrRes.body.data.metrics.upcomingMilestonesCount).toBe(1);
+    expect(mgrRes.body.data.metrics.overdueMilestonesCount).toBe(1);
+    expect(mgrRes.body.data.metrics.openCriticalRisks).toBe(1);
+    expect(mgrRes.body.data.metrics.unresolvedBlockers).toBe(1);
+
+    const empRes = await request(app)
+      .get('/api/dashboard/employee')
+      .set('Authorization', `Bearer ${memberToken}`);
+    expect(empRes.statusCode).toBe(200);
+    expect(empRes.body.data.metrics.todayLoggedHours).toBe(2);
+    expect(empRes.body.data.metrics.weeklyLoggedHours).toBe(2);
+    expect(empRes.body.data.metrics.timesheetSubmissionStatus).toBe('submitted');
+    expect(empRes.body.data.metrics.assignedMilestonesCount).toBe(1);
+    expect(empRes.body.data.metrics.openBlockersCount).toBe(1);
   });
 });
