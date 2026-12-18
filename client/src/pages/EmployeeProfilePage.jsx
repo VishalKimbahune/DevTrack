@@ -1,10 +1,12 @@
 import { useCallback, useEffect, useState } from 'react';
 import {
+  Activity as ActivityIcon,
   AlertCircle,
   ArrowLeft,
   Briefcase,
   Building2,
   Calendar,
+  Clock,
   Loader2,
   Mail,
   Phone,
@@ -14,8 +16,10 @@ import {
 import { Link, useParams } from 'react-router-dom';
 import AppShell from '../components/AppShell';
 import { formatProjectDate, ProjectStatusBadge } from '../components/projects/projectMeta';
+import { Avatar, Badge } from '../components/ui';
 import useAuth from '../hooks/useAuth';
 import { getApiErrorMessage } from '../services/authService';
+import { getDashboardActivity } from '../services/dashboardService';
 import {
   getEmployeeProfile,
   updateEmployee,
@@ -23,6 +27,7 @@ import {
   updateEmployeeStatus,
 } from '../services/employeeService';
 import { listDepartments, listTeams } from '../services/organizationService';
+import { getMyTimesheet, listManagerTimesheets } from '../services/timesheetService';
 
 export default function EmployeeProfilePage() {
   const { id } = useParams();
@@ -31,6 +36,9 @@ export default function EmployeeProfilePage() {
   const [profileData, setProfileData] = useState(null);
   const [departments, setDepartments] = useState([]);
   const [teams, setTeams] = useState([]);
+  const [timesheetHistory, setTimesheetHistory] = useState([]);
+  const [hoursSummary, setHoursSummary] = useState(null);
+  const [recentActivity, setRecentActivity] = useState([]);
   const [isLoading, setIsLoading] = useState(true);
   const [errorMessage, setErrorMessage] = useState('');
   const [actionMessage, setActionMessage] = useState('');
@@ -50,8 +58,8 @@ export default function EmployeeProfilePage() {
     try {
       const [data, depts, teamList] = await Promise.all([
         getEmployeeProfile(id),
-        listDepartments().catch(() => []),
-        listTeams().catch(() => []),
+        typeof listDepartments === 'function' ? listDepartments().catch(() => []) : Promise.resolve([]),
+        typeof listTeams === 'function' ? listTeams().catch(() => []) : Promise.resolve([]),
       ]);
       setProfileData(data);
       setDepartments(depts);
@@ -75,6 +83,66 @@ export default function EmployeeProfilePage() {
   useEffect(() => {
     loadProfile();
   }, [loadProfile]);
+
+  useEffect(() => {
+    let cancelled = false;
+    const isViewingSelf = user?.id === id;
+
+    async function loadSecondaryActivity() {
+      let actPromise = Promise.resolve([]);
+      try {
+        if (typeof getDashboardActivity === 'function') {
+          actPromise = getDashboardActivity().catch(() => []);
+        }
+      } catch {
+        actPromise = Promise.resolve([]);
+      }
+
+      const [mgrSheetsRes, mySheetRes, actRes] = await Promise.all([
+        isManager && typeof listManagerTimesheets === 'function'
+          ? listManagerTimesheets({ employee: id, limit: 8 }).catch(() => null)
+          : Promise.resolve(null),
+        isViewingSelf && typeof getMyTimesheet === 'function'
+          ? getMyTimesheet().catch(() => null)
+          : Promise.resolve(null),
+        actPromise,
+      ]);
+
+      if (cancelled) return;
+
+      if (mgrSheetsRes?.timesheets) {
+        setTimesheetHistory(mgrSheetsRes.timesheets);
+        const totalMinutes = mgrSheetsRes.timesheets.reduce(
+          (sum, s) => sum + (s.totalMinutes || 0),
+          0
+        );
+        setHoursSummary({
+          totalHours: Number((totalMinutes / 60).toFixed(2)),
+          sheetsCount: mgrSheetsRes.timesheets.length,
+        });
+      } else if (mySheetRes?.timesheet) {
+        setTimesheetHistory([mySheetRes.timesheet]);
+        setHoursSummary({
+          totalHours: Number(
+            ((mySheetRes.weeklyTotalMinutes || mySheetRes.timesheet.totalMinutes || 0) / 60).toFixed(2)
+          ),
+          sheetsCount: 1,
+        });
+      } else {
+        setTimesheetHistory([]);
+        setHoursSummary(null);
+      }
+
+      setRecentActivity(
+        (actRes || []).filter((a) => (a.user?.id || a.user?._id || a.user) === id).slice(0, 8)
+      );
+    }
+
+    loadSecondaryActivity();
+    return () => {
+      cancelled = true;
+    };
+  }, [id, isManager, user?.id]);
 
   const employee = profileData?.employee;
   const workload = profileData?.workload;
@@ -143,13 +211,13 @@ export default function EmployeeProfilePage() {
 
   return (
     <AppShell>
-      <div className="max-w-5xl mx-auto space-y-6">
+      <div className="max-w-[1440px] mx-auto space-y-5">
         <div>
           <Link
             to="/employees"
-            className="inline-flex items-center gap-1.5 text-sm font-medium text-ink-secondary hover:text-ink"
+            className="inline-flex items-center gap-1.5 text-xs font-medium text-ink-secondary hover:text-ink"
           >
-            <ArrowLeft className="h-4 w-4" aria-hidden="true" />
+            <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
             <span>Back to Directory</span>
           </Link>
         </div>
@@ -174,32 +242,49 @@ export default function EmployeeProfilePage() {
             {errorMessage && (
               <div
                 role="alert"
-                className="rounded-md border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700"
+                className="rounded-md border border-danger/30 bg-danger-soft px-4 py-3 text-sm text-danger"
               >
                 {errorMessage}
               </div>
             )}
             {actionMessage && (
-              <div className="rounded-md border border-primary/20 bg-primary-soft px-4 py-3 text-sm text-primary">
+              <div className="rounded-md border border-teal/30 bg-teal-soft px-4 py-3 text-sm text-teal">
                 {actionMessage}
               </div>
             )}
 
             <div className="bg-surface border border-border rounded-lg p-6 shadow-card space-y-5">
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-                <div>
-                  <div className="flex flex-wrap items-center gap-2.5">
-                    <h1 className="text-2xl font-semibold text-ink">{employee.name}</h1>
-                    <span className="rounded bg-primary-soft px-2 py-0.5 text-xs font-medium text-primary">
-                      {employee.role}
-                    </span>
-                    <span className="rounded border border-border bg-canvas px-2 py-0.5 text-xs font-mono text-ink-secondary">
-                      {employee.employeeId}
-                    </span>
+                <div className="flex items-center gap-4 min-w-0">
+                  <Avatar name={employee.name} src={employee.profileImageUrl} size="lg" />
+                  <div className="min-w-0">
+                    <div className="flex flex-wrap items-center gap-2.5">
+                      <h1 className="text-2xl font-semibold text-ink">{employee.name}</h1>
+                      <Badge tone={employee.role === 'MANAGER' ? 'primary' : 'neutral'}>
+                        {employee.role}
+                      </Badge>
+                      <Badge
+                        tone={
+                          employee.employmentStatus === 'active'
+                            ? 'success'
+                            : employee.employmentStatus === 'on_leave'
+                              ? 'warning'
+                              : 'neutral'
+                        }
+                        className="capitalize"
+                      >
+                        {employee.employmentStatus === 'on_leave'
+                          ? 'On Leave'
+                          : employee.employmentStatus || 'active'}
+                      </Badge>
+                      <span className="rounded border border-border bg-canvas px-2 py-0.5 text-xs font-mono text-ink-secondary">
+                        {employee.employeeId}
+                      </span>
+                    </div>
+                    <p className="mt-1 text-sm text-ink-secondary">
+                      {employee.designation || 'Team Member'}
+                    </p>
                   </div>
-                  <p className="mt-1 text-sm text-ink-secondary">
-                    {employee.designation || 'Team Member'}
-                  </p>
                 </div>
 
                 {isManager && (
@@ -451,6 +536,82 @@ export default function EmployeeProfilePage() {
                 </section>
               )}
             </div>
+
+            {(isManager || isSelf) && (
+              <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                <section className="bg-surface border border-border rounded-lg p-6 shadow-card space-y-4">
+                  <div className="flex items-center justify-between">
+                    <div className="flex items-center gap-2">
+                      <Clock className="h-4 w-4 text-primary" aria-hidden="true" />
+                      <h2 className="text-base font-semibold text-ink">
+                        Working-Hour Summary &amp; Timesheets
+                      </h2>
+                    </div>
+                    {hoursSummary && (
+                      <Badge tone="primary">{hoursSummary.totalHours}h logged</Badge>
+                    )}
+                  </div>
+
+                  {timesheetHistory.length === 0 ? (
+                    <p className="text-sm text-ink-secondary">No timesheet history available.</p>
+                  ) : (
+                    <ul className="divide-y divide-border border border-border rounded-md">
+                      {timesheetHistory.map((sheet) => (
+                        <li
+                          key={sheet.id || sheet._id}
+                          className="px-3.5 py-2.5 flex items-center justify-between text-xs"
+                        >
+                          <div>
+                            <p className="font-medium text-ink">
+                              Week of {formatProjectDate(sheet.weekStartDate)}
+                            </p>
+                            <p className="text-ink-secondary">
+                              {((sheet.totalMinutes || 0) / 60).toFixed(1)}h total
+                            </p>
+                          </div>
+                          <Badge
+                            tone={
+                              sheet.status === 'approved'
+                                ? 'success'
+                                : sheet.status === 'rejected'
+                                  ? 'danger'
+                                  : sheet.status === 'submitted'
+                                    ? 'warning'
+                                    : 'neutral'
+                            }
+                            className="capitalize"
+                          >
+                            {sheet.status}
+                          </Badge>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </section>
+
+                <section className="bg-surface border border-border rounded-lg p-6 shadow-card space-y-4">
+                  <div className="flex items-center gap-2">
+                    <ActivityIcon className="h-4 w-4 text-primary" aria-hidden="true" />
+                    <h2 className="text-base font-semibold text-ink">Recent Activity</h2>
+                  </div>
+
+                  {recentActivity.length === 0 ? (
+                    <p className="text-sm text-ink-secondary">No recent recorded activity.</p>
+                  ) : (
+                    <ul className="divide-y divide-border border border-border rounded-md">
+                      {recentActivity.map((act) => (
+                        <li key={act.id} className="px-3.5 py-2.5 text-xs">
+                          <p className="text-ink font-medium">{act.description}</p>
+                          <p className="text-ink-secondary mt-0.5">
+                            {act.project?.name || 'Workspace'} · {formatProjectDate(act.createdAt)}
+                          </p>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </section>
+              </div>
+            )}
           </>
         ) : null}
       </div>

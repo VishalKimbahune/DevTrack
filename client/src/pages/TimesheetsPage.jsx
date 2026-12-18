@@ -37,10 +37,10 @@ import {
 } from '../services/timesheetService';
 
 const STATUS_BADGE = {
-  draft: 'bg-sidebar text-ink-secondary border-border',
-  submitted: 'bg-amber-50 text-amber-800 border-amber-200',
-  approved: 'bg-emerald-50 text-emerald-800 border-emerald-200',
-  rejected: 'bg-red-50 text-red-700 border-red-200',
+  draft: 'bg-subtle text-ink-secondary border-border',
+  submitted: 'bg-warning-soft text-warning border-warning/25',
+  approved: 'bg-teal-soft text-teal border-teal/25',
+  rejected: 'bg-danger-soft text-danger border-danger/25',
 };
 
 function formatDuration(minutes = 0) {
@@ -488,7 +488,7 @@ export default function TimesheetsPage() {
               {runningEntry ? (
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                   <div className="space-y-0.5">
-                    <span className="inline-flex items-center gap-1.5 text-xs font-medium text-emerald-700">
+                    <span className="inline-flex items-center gap-1.5 text-xs font-medium text-teal">
                       <Clock className="h-3.5 w-3.5" aria-hidden="true" />
                       Timer Running · {runningEntry.project?.name || 'Project'}
                     </span>

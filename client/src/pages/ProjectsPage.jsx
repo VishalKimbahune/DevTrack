@@ -1,21 +1,28 @@
 import { useCallback, useEffect, useState } from 'react';
-import { AlertCircle, Loader2, Plus } from 'lucide-react';
+import { FolderKanban, LayoutGrid, Plus, Table2 } from 'lucide-react';
+import { Link, useNavigate } from 'react-router-dom';
 import AppShell from '../components/AppShell';
 import ProjectFilters from '../components/projects/ProjectFilters';
 import ProjectForm from '../components/projects/ProjectForm';
 import ProjectList from '../components/projects/ProjectList';
+import { formatProjectDate, ProjectStatusBadge } from '../components/projects/projectMeta';
+import { Badge, Button, DataTable, ErrorState, PageHeader, TableSkeleton } from '../components/ui';
 import useAuth from '../hooks/useAuth';
+import useToast from '../hooks/useToast';
 import { getApiErrorMessage } from '../services/authService';
 import { createProject, listProjects } from '../services/projectService';
 
 export default function ProjectsPage() {
   const { user, isManager } = useAuth();
+  const navigate = useNavigate();
+  const { showToast } = useToast();
 
   const [projects, setProjects] = useState([]);
   const [pagination, setPagination] = useState({ page: 1, limit: 9, total: 0, totalPages: 1 });
   const [search, setSearch] = useState('');
   const [status, setStatus] = useState('');
   const [page, setPage] = useState(1);
+  const [viewMode, setViewMode] = useState('cards');
 
   const [isLoading, setIsLoading] = useState(true);
   const [errorMessage, setErrorMessage] = useState('');
@@ -63,6 +70,7 @@ export default function ProjectsPage() {
   async function handleCreateProject(payload) {
     await createProject(payload);
     setIsCreateOpen(false);
+    showToast({ title: 'Project created', variant: 'success' });
     if (page !== 1) {
       setPage(1);
     } else {
@@ -70,28 +78,104 @@ export default function ProjectsPage() {
     }
   }
 
+  const columns = [
+    {
+      key: 'name',
+      label: 'Project',
+      sortable: true,
+      render: (p) => (
+        <Link to={`/projects/${p.id}`} className="font-medium text-ink hover:text-primary">
+          {p.name}
+        </Link>
+      ),
+    },
+    {
+      key: 'status',
+      label: 'Status',
+      sortable: true,
+      render: (p) => <ProjectStatusBadge status={p.status} />,
+    },
+    {
+      key: 'owner',
+      label: 'Owner',
+      sortable: true,
+      sortValue: (p) => p.owner?.name || '',
+      render: (p) => <span className="text-xs text-ink-secondary">{p.owner?.name || '—'}</span>,
+    },
+    {
+      key: 'members',
+      label: 'Members',
+      sortable: true,
+      sortValue: (p) => (p.members?.length || 0) + 1,
+      render: (p) => (
+        <span className="text-xs text-ink-secondary tabular-nums">
+          {(p.members?.length || 0) + 1} members
+        </span>
+      ),
+    },
+    {
+      key: 'dueDate',
+      label: 'Due Date',
+      sortable: true,
+      render: (p) => (
+        <span className="text-xs text-ink-secondary">{formatProjectDate(p.dueDate)}</span>
+      ),
+    },
+  ];
+
   return (
     <AppShell>
-      <div className="max-w-6xl mx-auto space-y-6">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-          <div>
-            <h1 className="text-2xl font-semibold tracking-tight text-ink">Projects</h1>
-            <p className="mt-1 text-sm text-ink-secondary">
-              Organize active initiatives, timelines, and team access.
-            </p>
-          </div>
+      <div className="max-w-[1440px] mx-auto space-y-5">
+        <PageHeader
+          title="Projects"
+          description="Organize active initiatives, timelines, delivery progress, and team access."
+          badge={
+            <Badge tone="primary" className="tabular-nums">
+              {pagination.total} total
+            </Badge>
+          }
+          actions={
+            <>
+              <div className="inline-flex rounded-md border border-border bg-surface p-0.5">
+                <button
+                  type="button"
+                  aria-label="Cards view"
+                  aria-pressed={viewMode === 'cards'}
+                  onClick={() => setViewMode('cards')}
+                  className={`rounded px-2.5 py-1 text-xs font-medium inline-flex items-center gap-1 transition-colors ${
+                    viewMode === 'cards'
+                      ? 'bg-primary-soft text-primary'
+                      : 'text-ink-secondary hover:text-ink'
+                  }`}
+                >
+                  <LayoutGrid className="h-3.5 w-3.5" aria-hidden="true" />
+                  <span>Cards</span>
+                </button>
+                <button
+                  type="button"
+                  aria-label="Table view"
+                  aria-pressed={viewMode === 'table'}
+                  onClick={() => setViewMode('table')}
+                  className={`rounded px-2.5 py-1 text-xs font-medium inline-flex items-center gap-1 transition-colors ${
+                    viewMode === 'table'
+                      ? 'bg-primary-soft text-primary'
+                      : 'text-ink-secondary hover:text-ink'
+                  }`}
+                >
+                  <Table2 className="h-3.5 w-3.5" aria-hidden="true" />
+                  <span>Table</span>
+                </button>
+              </div>
 
-          {isManager && (
-            <button
-              type="button"
-              onClick={() => setIsCreateOpen(true)}
-              className="inline-flex items-center justify-center gap-2 rounded-md bg-primary px-4 py-2 text-sm font-medium text-white hover:bg-primary-hover transition-colors self-start sm:self-auto"
-            >
-              <Plus className="h-4 w-4" aria-hidden="true" />
-              <span>New Project</span>
-            </button>
-          )}
-        </div>
+              {isManager && (
+                <Button onClick={() => setIsCreateOpen(true)}>
+                  <Plus className="h-4 w-4" aria-hidden="true" />
+                  <span>New Project</span>
+                </Button>
+              )}
+            </>
+          }
+        />
 
         <ProjectFilters
           search={search}
@@ -101,30 +185,29 @@ export default function ProjectsPage() {
           onReset={handleResetFilters}
         />
 
-        {isLoading ? (
-          <div className="bg-surface border border-border rounded-lg p-12 flex items-center justify-center shadow-card">
-            <div className="flex items-center gap-2.5 text-sm text-ink-secondary">
-              <Loader2 className="h-4 w-4 animate-spin text-primary" aria-hidden="true" />
-              <span>Loading projects...</span>
-            </div>
-          </div>
+        {viewMode === 'table' ? (
+          <DataTable
+            ariaLabel="Projects table"
+            columns={columns}
+            rows={projects}
+            isLoading={isLoading}
+            errorMessage={errorMessage}
+            onRetry={fetchProjects}
+            onRowClick={(p) => navigate(`/projects/${p.id}`)}
+            emptyIcon={FolderKanban}
+            emptyTitle="No projects yet"
+            emptyDescription={
+              search.trim() || status
+                ? 'Try clearing filters to view all accessible projects.'
+                : 'Projects created for your team will appear here.'
+            }
+            pagination={pagination}
+            onPageChange={setPage}
+          />
+        ) : isLoading ? (
+          <TableSkeleton rows={4} columns={4} />
         ) : errorMessage ? (
-          <div
-            role="alert"
-            className="bg-surface border border-red-200 rounded-lg p-6 shadow-card flex flex-col sm:flex-row sm:items-center justify-between gap-4"
-          >
-            <div className="flex items-start gap-2.5 text-sm text-red-700">
-              <AlertCircle className="h-4 w-4 mt-0.5 shrink-0" aria-hidden="true" />
-              <span>{errorMessage}</span>
-            </div>
-            <button
-              type="button"
-              onClick={fetchProjects}
-              className="rounded-md border border-border bg-surface px-3 py-1.5 text-xs font-medium text-ink hover:bg-canvas self-start sm:self-auto"
-            >
-              Retry
-            </button>
-          </div>
+          <ErrorState message={errorMessage} onRetry={fetchProjects} />
         ) : (
           <ProjectList
             projects={projects}

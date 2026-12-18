@@ -22,17 +22,17 @@ const ENTITY_ICONS = {
 
 export default function RecentActivity({ activities = [] }) {
   return (
-    <section className="bg-surface border border-border rounded-lg p-6 shadow-card space-y-4">
+    <section className="bg-surface border border-border rounded-lg p-5 shadow-card space-y-4">
       <div>
-        <h2 className="text-base font-semibold text-ink">Recent Activity</h2>
+        <h2 className="text-[15px] font-semibold text-ink">Recent Activity</h2>
         <p className="text-xs text-ink-secondary mt-0.5">
           Latest updates across your accessible projects
         </p>
       </div>
 
       {activities.length === 0 ? (
-        <div className="border border-dashed border-border rounded-md p-6 text-center bg-canvas/50">
-          <ActivityIcon className="h-5 w-5 text-ink-secondary mx-auto" aria-hidden="true" />
+        <div className="border border-dashed border-border rounded-md p-6 text-center bg-subtle/40">
+          <ActivityIcon className="h-5 w-5 text-ink-muted mx-auto" aria-hidden="true" />
           <p className="mt-2 text-sm font-medium text-ink">No recent activity</p>
           <p className="mt-1 text-xs text-ink-secondary">
             Project, task, and issue updates will appear here automatically.
@@ -52,8 +52,8 @@ export default function RecentActivity({ activities = [] }) {
                 </div>
 
                 <div className="min-w-0 flex-1">
-                  <p className="text-sm text-ink">{activity.description}</p>
-                  <p className="mt-0.5 text-xs text-ink-secondary">
+                  <p className="text-[13px] text-ink leading-snug">{activity.description}</p>
+                  <p className="mt-0.5 text-[11.5px] text-ink-secondary">
                     {activity.user?.name || 'User'} · {activity.project?.name || 'Project'} ·{' '}
                     {formatProjectDate(activity.createdAt)}
                   </p>

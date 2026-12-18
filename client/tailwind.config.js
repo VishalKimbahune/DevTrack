@@ -1,37 +1,54 @@
 /** @type {import('tailwindcss').Config} */
 export default {
+  darkMode: 'class',
   content: ['./index.html', './src/**/*.{js,jsx}'],
   theme: {
     extend: {
       colors: {
-        canvas: '#F7F8F6',
-        surface: '#FFFFFF',
-        sidebar: '#F0F2EF',
+        canvas: 'rgb(var(--color-canvas) / <alpha-value>)',
+        surface: 'rgb(var(--color-surface) / <alpha-value>)',
+        sidebar: 'rgb(var(--color-subtle) / <alpha-value>)',
+        subtle: 'rgb(var(--color-subtle) / <alpha-value>)',
+        hover: 'rgb(var(--color-hover) / <alpha-value>)',
         nav: {
-          DEFAULT: '#1B2A22',
-          hover: '#24372D',
-          active: '#2C4437',
-          border: '#2D4036',
-          text: '#E6ECE8',
-          muted: '#99A89F',
+          DEFAULT: 'rgb(var(--color-nav) / <alpha-value>)',
+          hover: 'rgb(var(--color-nav-hover) / <alpha-value>)',
+          active: 'rgb(var(--color-nav-active) / <alpha-value>)',
+          border: 'rgb(var(--color-nav-border) / <alpha-value>)',
+          text: 'rgb(var(--color-nav-text) / <alpha-value>)',
+          muted: 'rgb(var(--color-nav-muted) / <alpha-value>)',
         },
         primary: {
-          DEFAULT: '#355C4A',
-          hover: '#2B4B3C',
-          soft: '#E8F0EA',
+          DEFAULT: 'rgb(var(--color-primary) / <alpha-value>)',
+          hover: 'rgb(var(--color-primary-hover) / <alpha-value>)',
+          soft: 'rgb(var(--color-primary-soft) / <alpha-value>)',
         },
-        accent: '#D9A441',
+        teal: {
+          DEFAULT: 'rgb(var(--color-teal) / <alpha-value>)',
+          soft: 'rgb(var(--color-teal-soft) / <alpha-value>)',
+        },
+        accent: 'rgb(var(--color-warning) / <alpha-value>)',
+        warning: {
+          DEFAULT: 'rgb(var(--color-warning) / <alpha-value>)',
+          soft: 'rgb(var(--color-warning-soft) / <alpha-value>)',
+        },
+        danger: {
+          DEFAULT: 'rgb(var(--color-danger) / <alpha-value>)',
+          soft: 'rgb(var(--color-danger-soft) / <alpha-value>)',
+        },
         ink: {
-          DEFAULT: '#242A27',
-          secondary: '#788078',
+          DEFAULT: 'rgb(var(--color-ink) / <alpha-value>)',
+          secondary: 'rgb(var(--color-ink-secondary) / <alpha-value>)',
+          muted: 'rgb(var(--color-ink-muted) / <alpha-value>)',
         },
-        border: '#E6E9E5',
+        border: 'rgb(var(--color-border) / <alpha-value>)',
       },
       fontFamily: {
-        sans: ['Inter', 'system-ui', '-apple-system', 'sans-serif'],
+        sans: ['Inter', 'system-ui', '-apple-system', 'BlinkMacSystemFont', 'sans-serif'],
       },
       boxShadow: {
-        card: '0 1px 2px 0 rgba(36, 42, 39, 0.04)',
+        card: 'var(--shadow-card)',
+        elevated: 'var(--shadow-elevated)',
       },
     },
   },

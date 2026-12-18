@@ -1,11 +1,14 @@
 import { useCallback, useEffect, useState } from 'react';
-import { AlertCircle, FolderOpen, Loader2, Plus } from 'lucide-react';
+import { AlertCircle, CheckSquare, FolderOpen, Kanban, Loader2, Plus, Table2 } from 'lucide-react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import AppShell from '../components/AppShell';
+import { formatProjectDate } from '../components/projects/projectMeta';
 import TaskBoard from '../components/tasks/TaskBoard';
 import TaskDetails from '../components/tasks/TaskDetails';
 import TaskFilters from '../components/tasks/TaskFilters';
 import TaskForm from '../components/tasks/TaskForm';
+import { TaskPriorityBadge, TaskStatusBadge } from '../components/tasks/taskMeta';
+import { DataTable, PageHeader } from '../components/ui';
 import useAuth from '../hooks/useAuth';
 import { getApiErrorMessage } from '../services/authService';
 import { getProjectById, listProjects } from '../services/projectService';
@@ -42,6 +45,7 @@ export default function TasksPage() {
   const [selectedTask, setSelectedTask] = useState(null);
   const [editingTask, setEditingTask] = useState(null);
   const [updatingTaskId, setUpdatingTaskId] = useState(null);
+  const [viewMode, setViewMode] = useState('board');
 
   const loadProjects = useCallback(async () => {
     setIsLoadingProjects(true);
@@ -186,43 +190,73 @@ export default function TasksPage() {
 
   return (
     <AppShell>
-      <div className="max-w-7xl mx-auto space-y-6">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-          <div>
-            <h1 className="text-2xl font-semibold tracking-tight text-ink">Task Board</h1>
-            <p className="mt-1 text-sm text-ink-secondary">
-              Track deliverables, assign owners, and move work across workflow stages.
-            </p>
-          </div>
+      <div className="max-w-[1440px] mx-auto space-y-5">
+        <PageHeader
+          title="Task Board"
+          description="Track deliverables, assign owners, and move work across workflow stages."
+          actions={
+            <>
+              {projects.length > 0 && activeProject && (
+                <select
+                  aria-label="Select project"
+                  value={activeProject.id}
+                  onChange={(e) => handleProjectSwitch(e.target.value)}
+                  className="h-9 rounded-md border border-border bg-surface px-3 text-[13px] font-medium text-ink focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary"
+                >
+                  {projects.map((proj) => (
+                    <option key={proj.id} value={proj.id}>
+                      {proj.name}
+                    </option>
+                  ))}
+                </select>
+              )}
 
-          <div className="flex flex-wrap items-center gap-2.5">
-            {projects.length > 0 && activeProject && (
-              <select
-                aria-label="Select project"
-                value={activeProject.id}
-                onChange={(e) => handleProjectSwitch(e.target.value)}
-                className="rounded-md border border-border bg-surface px-3 py-2 text-sm font-medium text-ink focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary"
-              >
-                {projects.map((proj) => (
-                  <option key={proj.id} value={proj.id}>
-                    {proj.name}
-                  </option>
-                ))}
-              </select>
-            )}
+              {activeProject && (
+                <>
+                  <div className="inline-flex rounded-md border border-border bg-surface p-0.5">
+                    <button
+                      type="button"
+                      aria-label="Board view"
+                      aria-pressed={viewMode === 'board'}
+                      onClick={() => setViewMode('board')}
+                      className={`rounded px-2.5 py-1 text-xs font-medium inline-flex items-center gap-1 transition-colors ${
+                        viewMode === 'board'
+                          ? 'bg-primary-soft text-primary'
+                          : 'text-ink-secondary hover:text-ink'
+                      }`}
+                    >
+                      <Kanban className="h-3.5 w-3.5" aria-hidden="true" />
+                      <span>Board</span>
+                    </button>
+                    <button
+                      type="button"
+                      aria-label="Table view"
+                      aria-pressed={viewMode === 'table'}
+                      onClick={() => setViewMode('table')}
+                      className={`rounded px-2.5 py-1 text-xs font-medium inline-flex items-center gap-1 transition-colors ${
+                        viewMode === 'table'
+                          ? 'bg-primary-soft text-primary'
+                          : 'text-ink-secondary hover:text-ink'
+                      }`}
+                    >
+                      <Table2 className="h-3.5 w-3.5" aria-hidden="true" />
+                      <span>Table</span>
+                    </button>
+                  </div>
 
-            {activeProject && (
-              <button
-                type="button"
-                onClick={() => setIsCreateOpen(true)}
-                className="inline-flex items-center justify-center gap-2 rounded-md bg-primary px-4 py-2 text-sm font-medium text-white hover:bg-primary-hover transition-colors"
-              >
-                <Plus className="h-4 w-4" aria-hidden="true" />
-                <span>New Task</span>
-              </button>
-            )}
-          </div>
-        </div>
+                  <button
+                    type="button"
+                    onClick={() => setIsCreateOpen(true)}
+                    className="inline-flex h-9 items-center justify-center gap-2 rounded-md bg-primary px-3.5 text-[13px] font-medium text-white hover:bg-primary-hover transition-colors"
+                  >
+                    <Plus className="h-4 w-4" aria-hidden="true" />
+                    <span>New Task</span>
+                  </button>
+                </>
+              )}
+            </>
+          }
+        />
 
         {isLoadingProjects ? (
           <div className="bg-surface border border-border rounded-lg p-12 flex items-center justify-center shadow-card">
@@ -313,6 +347,56 @@ export default function TasksPage() {
                   Retry
                 </button>
               </div>
+            ) : viewMode === 'table' ? (
+              <DataTable
+                ariaLabel="Tasks table"
+                rows={tasks}
+                onRowClick={setSelectedTask}
+                emptyIcon={CheckSquare}
+                emptyTitle="No matching tasks"
+                emptyDescription="Create a task or adjust filters to view deliverables."
+                columns={[
+                  {
+                    key: 'title',
+                    label: 'Task',
+                    sortable: true,
+                    render: (t) => <span className="font-medium text-ink">{t.title}</span>,
+                  },
+                  {
+                    key: 'status',
+                    label: 'Status',
+                    sortable: true,
+                    render: (t) => <TaskStatusBadge status={t.status} />,
+                  },
+                  {
+                    key: 'priority',
+                    label: 'Priority',
+                    sortable: true,
+                    render: (t) => <TaskPriorityBadge priority={t.priority} />,
+                  },
+                  {
+                    key: 'assignee',
+                    label: 'Assignee',
+                    sortable: true,
+                    sortValue: (t) => t.assignee?.name || '',
+                    render: (t) => (
+                      <span className="text-xs text-ink-secondary">
+                        {t.assignee?.name || 'Unassigned'}
+                      </span>
+                    ),
+                  },
+                  {
+                    key: 'dueDate',
+                    label: 'Due Date',
+                    sortable: true,
+                    render: (t) => (
+                      <span className="text-xs text-ink-secondary">
+                        {formatProjectDate(t.dueDate)}
+                      </span>
+                    ),
+                  },
+                ]}
+              />
             ) : (
               <TaskBoard
                 tasks={tasks}

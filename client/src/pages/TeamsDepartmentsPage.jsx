@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { AlertCircle, Building2, Loader2, Plus, Users, X } from 'lucide-react';
 import AppShell from '../components/AppShell';
+import { PageHeader } from '../components/ui';
 import useAuth from '../hooks/useAuth';
 import { getApiErrorMessage } from '../services/authService';
 import { listEmployees } from '../services/employeeService';
@@ -151,47 +152,42 @@ export default function TeamsDepartmentsPage() {
 
   return (
     <AppShell>
-      <div className="max-w-7xl mx-auto space-y-8">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-          <div>
-            <h1 className="text-2xl font-semibold tracking-tight text-ink">
-              Teams &amp; Departments
-            </h1>
-            <p className="mt-1 text-sm text-ink-secondary">
-              Organizational structure, department leadership, and squad rosters.
-            </p>
-          </div>
-
-          {isManager && (
-            <div className="flex flex-wrap items-center gap-2.5">
-              <button
-                type="button"
-                onClick={openCreateDepartment}
-                className="inline-flex items-center gap-1.5 rounded-md border border-border bg-surface px-3.5 py-2 text-sm font-medium text-ink hover:bg-canvas"
-              >
-                <Plus className="h-4 w-4" aria-hidden="true" />
-                <span>New Department</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  setFormError('');
-                  setTeamForm({
-                    name: '',
-                    description: '',
-                    department: departments[0]?.id || '',
-                    lead: '',
-                  });
-                  setIsTeamModalOpen(true);
-                }}
-                className="inline-flex items-center gap-1.5 rounded-md bg-primary px-3.5 py-2 text-sm font-medium text-white hover:bg-primary-hover"
-              >
-                <Plus className="h-4 w-4" aria-hidden="true" />
-                <span>New Team</span>
-              </button>
-            </div>
-          )}
-        </div>
+      <div className="max-w-[1440px] mx-auto space-y-6">
+        <PageHeader
+          title="Teams & Departments"
+          description="Organizational structure, department leadership, and squad rosters."
+          actions={
+            isManager && (
+              <>
+                <button
+                  type="button"
+                  onClick={openCreateDepartment}
+                  className="inline-flex h-9 items-center gap-1.5 rounded-md border border-border bg-surface px-3.5 text-[13px] font-medium text-ink hover:bg-hover transition-colors"
+                >
+                  <Plus className="h-4 w-4" aria-hidden="true" />
+                  <span>New Department</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setFormError('');
+                    setTeamForm({
+                      name: '',
+                      description: '',
+                      department: departments[0]?.id || '',
+                      lead: '',
+                    });
+                    setIsTeamModalOpen(true);
+                  }}
+                  className="inline-flex h-9 items-center gap-1.5 rounded-md bg-primary px-3.5 text-[13px] font-medium text-white hover:bg-primary-hover transition-colors"
+                >
+                  <Plus className="h-4 w-4" aria-hidden="true" />
+                  <span>New Team</span>
+                </button>
+              </>
+            )
+          }
+        />
 
         {errorMessage && (
           <div

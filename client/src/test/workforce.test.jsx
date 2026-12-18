@@ -51,6 +51,7 @@ vi.mock('../services/dashboardService', () => ({
   getAllDashboardData: vi.fn(),
   getManagerDashboard: vi.fn(),
   getEmployeeDashboard: vi.fn(),
+  getDashboardActivity: vi.fn(),
 }));
 
 const managerUser = {
@@ -140,7 +141,7 @@ describe('Frontend Workforce, RBAC, Organization & Notifications', () => {
     const { unmount } = render(<App />);
 
     await waitFor(() => {
-      expect(screen.getByText('Ada Lovelace')).toBeInTheDocument();
+      expect(screen.getByRole('link', { name: 'Ada Lovelace' })).toBeInTheDocument();
     });
 
     await user.type(screen.getByLabelText('Search employees'), 'EMP-0002');
@@ -175,7 +176,7 @@ describe('Frontend Workforce, RBAC, Organization & Notifications', () => {
     render(<App />);
 
     await waitFor(() => {
-      expect(screen.getByText('Ada Lovelace')).toBeInTheDocument();
+      expect(screen.getByRole('link', { name: 'Ada Lovelace' })).toBeInTheDocument();
     });
     expect(screen.queryByRole('button', { name: 'Invite Employee' })).not.toBeInTheDocument();
   });

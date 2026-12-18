@@ -1,4 +1,4 @@
-const TOKEN_KEY = 'devtrack_token';
+export const TOKEN_KEY = 'devtrack_token';
 
 export function getStoredToken() {
   try {

@@ -148,4 +148,52 @@ describe('Frontend Authentication Flow', () => {
     });
     expect(window.localStorage.getItem('devtrack_token')).toBeNull();
   });
+
+  it('syncs active user and role when another tab changes devtrack_token in localStorage', async () => {
+    const user = userEvent.setup();
+    const managerUser = {
+      id: 'mgr-1',
+      name: 'Manager One',
+      email: 'm1@example.com',
+      role: 'MANAGER',
+    };
+    const employeeUser = {
+      id: 'emp-1',
+      name: 'Employee One',
+      email: 'emp1@example.com',
+      role: 'EMPLOYEE',
+    };
+
+    authService.loginUser.mockResolvedValue({
+      token: 'manager-token',
+      user: managerUser,
+    });
+    authService.fetchCurrentUser.mockResolvedValue(employeeUser);
+
+    render(<App />);
+
+    await user.type(screen.getByLabelText('Email address'), 'm1@example.com');
+    await user.type(screen.getByLabelText('Password'), 'Password123!');
+    await user.click(screen.getByRole('button', { name: 'Sign in' }));
+
+    await waitFor(() => {
+      expect(screen.getAllByText('Manager One').length).toBeGreaterThanOrEqual(1);
+      expect(screen.getByRole('link', { name: 'Audit Logs' })).toBeInTheDocument();
+    });
+
+    window.localStorage.setItem('devtrack_token', 'employee-token');
+    window.dispatchEvent(
+      new StorageEvent('storage', {
+        key: 'devtrack_token',
+        oldValue: 'manager-token',
+        newValue: 'employee-token',
+      })
+    );
+
+    await waitFor(() => {
+      expect(authService.fetchCurrentUser).toHaveBeenCalledTimes(1);
+      expect(screen.getAllByText('Employee One').length).toBeGreaterThanOrEqual(1);
+      expect(screen.queryByRole('link', { name: 'Audit Logs' })).not.toBeInTheDocument();
+    });
+  });
 });

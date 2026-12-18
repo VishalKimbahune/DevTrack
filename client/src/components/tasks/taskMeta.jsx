@@ -13,10 +13,17 @@ export const TASK_PRIORITY_OPTIONS = [
 ];
 
 const PRIORITY_BADGE_MAP = {
-  low: 'bg-sidebar text-ink-secondary border-border',
-  medium: 'bg-primary-soft text-primary border-primary/20',
-  high: 'bg-amber-50 text-amber-800 border-amber-200',
-  urgent: 'bg-red-50 text-red-700 border-red-200',
+  low: 'bg-subtle text-ink-secondary border-border',
+  medium: 'bg-primary-soft text-primary border-primary/25',
+  high: 'bg-warning-soft text-warning border-warning/25',
+  urgent: 'bg-danger-soft text-danger border-danger/25',
+};
+
+const STATUS_BADGE_MAP = {
+  todo: 'bg-subtle text-ink-secondary border-border',
+  'in-progress': 'bg-warning-soft text-warning border-warning/25',
+  'in-review': 'bg-primary-soft text-primary border-primary/25',
+  done: 'bg-teal-soft text-teal border-teal/25',
 };
 
 const PRIORITY_LABEL_MAP = {
@@ -50,6 +57,19 @@ export function getProjectParticipants(project) {
 export function TaskPriorityBadge({ priority }) {
   const classes = PRIORITY_BADGE_MAP[priority] || PRIORITY_BADGE_MAP.medium;
   const label = PRIORITY_LABEL_MAP[priority] || priority;
+
+  return (
+    <span
+      className={`inline-flex items-center rounded border px-2 py-0.5 text-xs font-medium ${classes}`}
+    >
+      {label}
+    </span>
+  );
+}
+
+export function TaskStatusBadge({ status }) {
+  const classes = STATUS_BADGE_MAP[status] || STATUS_BADGE_MAP.todo;
+  const label = STATUS_LABEL_MAP[status] || status;
 
   return (
     <span

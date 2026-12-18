@@ -6,10 +6,10 @@ export const PROJECT_STATUS_OPTIONS = [
 ];
 
 const STATUS_BADGE_MAP = {
-  planning: 'bg-sidebar text-ink-secondary border-border',
-  active: 'bg-primary-soft text-primary border-primary/20',
-  'on-hold': 'bg-amber-50 text-amber-800 border-amber-200',
-  completed: 'bg-emerald-50 text-emerald-800 border-emerald-200',
+  planning: 'bg-subtle text-ink-secondary border-border',
+  active: 'bg-primary-soft text-primary border-primary/25',
+  'on-hold': 'bg-warning-soft text-warning border-warning/25',
+  completed: 'bg-teal-soft text-teal border-teal/25',
 };
 
 const STATUS_LABEL_MAP = {

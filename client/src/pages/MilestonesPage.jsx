@@ -3,14 +3,17 @@ import {
   AlertCircle,
   Calendar,
   Flag,
+  LayoutGrid,
   Loader2,
   Plus,
   Search,
+  Table2,
 } from 'lucide-react';
-import { Link, useParams } from 'react-router-dom';
+import { Link, useNavigate, useParams } from 'react-router-dom';
 import AppShell from '../components/AppShell';
 import MilestoneForm from '../components/milestones/MilestoneForm';
 import { formatProjectDate } from '../components/projects/projectMeta';
+import { Badge, DataTable, PageHeader, ProgressBar } from '../components/ui';
 import useAuth from '../hooks/useAuth';
 import { getApiErrorMessage } from '../services/authService';
 import {
@@ -21,14 +24,15 @@ import {
 import { listProjects } from '../services/projectService';
 
 const MILESTONE_BADGE = {
-  upcoming: 'bg-sidebar text-ink-secondary border-border',
-  'in-progress': 'bg-primary-soft text-primary border-primary/20',
-  completed: 'bg-emerald-50 text-emerald-800 border-emerald-200',
-  overdue: 'bg-red-50 text-red-700 border-red-200',
+  upcoming: 'bg-subtle text-ink-secondary border-border',
+  'in-progress': 'bg-primary-soft text-primary border-primary/25',
+  completed: 'bg-teal-soft text-teal border-teal/25',
+  overdue: 'bg-danger-soft text-danger border-danger/25',
 };
 
 export default function MilestonesPage() {
   const { projectId } = useParams();
+  const navigate = useNavigate();
   const { isManager } = useAuth();
 
   const [projects, setProjects] = useState([]);
@@ -36,6 +40,7 @@ export default function MilestonesPage() {
   const [selectedProjectId, setSelectedProjectId] = useState(projectId || '');
   const [status, setStatus] = useState('');
   const [search, setSearch] = useState('');
+  const [viewMode, setViewMode] = useState('cards');
 
   const [isLoading, setIsLoading] = useState(true);
   const [errorMessage, setErrorMessage] = useState('');
@@ -81,27 +86,57 @@ export default function MilestonesPage() {
 
   return (
     <AppShell>
-      <div className="max-w-7xl mx-auto space-y-6">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-          <div>
-            <h1 className="text-2xl font-semibold tracking-tight text-ink">Project Milestones</h1>
-            <p className="mt-1 text-sm text-ink-secondary">
-              Track delivery checkpoints, task-backed completion progress, and upcoming deadlines.
-            </p>
-          </div>
+      <div className="max-w-[1440px] mx-auto space-y-5">
+        <PageHeader
+          title="Project Milestones"
+          description="Track delivery checkpoints, task-backed completion progress, and upcoming deadlines."
+          actions={
+            <>
+              <div className="inline-flex rounded-md border border-border bg-surface p-0.5">
+                <button
+                  type="button"
+                  aria-label="Cards view"
+                  aria-pressed={viewMode === 'cards'}
+                  onClick={() => setViewMode('cards')}
+                  className={`rounded px-2.5 py-1 text-xs font-medium inline-flex items-center gap-1 transition-colors ${
+                    viewMode === 'cards'
+                      ? 'bg-primary-soft text-primary'
+                      : 'text-ink-secondary hover:text-ink'
+                  }`}
+                >
+                  <LayoutGrid className="h-3.5 w-3.5" aria-hidden="true" />
+                  <span>Cards</span>
+                </button>
+                <button
+                  type="button"
+                  aria-label="Table view"
+                  aria-pressed={viewMode === 'table'}
+                  onClick={() => setViewMode('table')}
+                  className={`rounded px-2.5 py-1 text-xs font-medium inline-flex items-center gap-1 transition-colors ${
+                    viewMode === 'table'
+                      ? 'bg-primary-soft text-primary'
+                      : 'text-ink-secondary hover:text-ink'
+                  }`}
+                >
+                  <Table2 className="h-3.5 w-3.5" aria-hidden="true" />
+                  <span>Table</span>
+                </button>
+              </div>
 
-          {isManager && (
-            <button
-              type="button"
-              disabled={projects.length === 0}
-              onClick={() => setIsCreateOpen(true)}
-              className="inline-flex items-center gap-2 rounded-md bg-primary px-4 py-2 text-sm font-medium text-white hover:bg-primary-hover disabled:opacity-60 self-start sm:self-auto"
-            >
-              <Plus className="h-4 w-4" aria-hidden="true" />
-              <span>New Milestone</span>
-            </button>
-          )}
-        </div>
+              {isManager && (
+                <button
+                  type="button"
+                  disabled={projects.length === 0}
+                  onClick={() => setIsCreateOpen(true)}
+                  className="inline-flex h-9 items-center gap-2 rounded-md bg-primary px-3.5 text-[13px] font-medium text-white hover:bg-primary-hover disabled:opacity-60"
+                >
+                  <Plus className="h-4 w-4" aria-hidden="true" />
+                  <span>New Milestone</span>
+                </button>
+              )}
+            </>
+          }
+        />
 
         {/* Filters */}
         <div className="bg-surface border border-border rounded-lg p-3.5 shadow-card flex flex-col md:flex-row gap-3">
@@ -180,6 +215,80 @@ export default function MilestonesPage() {
               Milestones help teams track key project deliverables and task completion targets.
             </p>
           </div>
+        ) : viewMode === 'table' ? (
+          <DataTable
+            ariaLabel="Milestones table"
+            rows={milestones}
+            onRowClick={(ms) => navigate(`/milestones/${ms.id}`)}
+            emptyIcon={Flag}
+            emptyTitle="No milestones yet"
+            emptyDescription="Milestones help teams track key project deliverables and task completion targets."
+            columns={[
+              {
+                key: 'name',
+                label: 'Milestone',
+                sortable: true,
+                render: (ms) => <span className="font-medium text-ink">{ms.name}</span>,
+              },
+              {
+                key: 'project',
+                label: 'Project',
+                sortable: true,
+                sortValue: (ms) => ms.project?.name || '',
+                render: (ms) => (
+                  <span className="text-xs text-primary font-medium">
+                    {ms.project?.name || 'Project'}
+                  </span>
+                ),
+              },
+              {
+                key: 'status',
+                label: 'Status',
+                sortable: true,
+                render: (ms) => (
+                  <Badge
+                    tone={
+                      ms.status === 'completed'
+                        ? 'success'
+                        : ms.status === 'overdue'
+                          ? 'danger'
+                          : ms.status === 'in-progress'
+                            ? 'primary'
+                            : 'neutral'
+                    }
+                    className="capitalize"
+                  >
+                    {ms.status}
+                  </Badge>
+                ),
+              },
+              {
+                key: 'progressPercentage',
+                label: 'Progress',
+                sortable: true,
+                render: (ms) => (
+                  <div className="w-32">
+                    <ProgressBar
+                      value={ms.progressPercentage || 0}
+                      label={`${ms.name} progress`}
+                      size="sm"
+                      showPercent
+                    />
+                  </div>
+                ),
+              },
+              {
+                key: 'dueDate',
+                label: 'Due Date',
+                sortable: true,
+                render: (ms) => (
+                  <span className="text-xs text-ink-secondary">
+                    {formatProjectDate(ms.dueDate)}
+                  </span>
+                ),
+              },
+            ]}
+          />
         ) : (
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
             {milestones.map((ms) => (

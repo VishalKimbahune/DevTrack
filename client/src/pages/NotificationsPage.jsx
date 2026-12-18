@@ -1,14 +1,30 @@
-import { useCallback, useEffect, useState } from 'react';
-import { AlertCircle, Bell, Check, Loader2 } from 'lucide-react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { Bell, Check } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import AppShell from '../components/AppShell';
 import { formatProjectDate } from '../components/projects/projectMeta';
+import { Badge, Button, EmptyState, ErrorState, PageHeader, TableSkeleton } from '../components/ui';
 import { getApiErrorMessage } from '../services/authService';
 import {
   listNotifications,
   markAllNotificationsRead,
   markNotificationRead,
 } from '../services/notificationService';
+
+function getDateGroupLabel(dateValue) {
+  if (!dateValue) return 'Earlier';
+  const target = new Date(dateValue);
+  if (Number.isNaN(target.getTime())) return 'Earlier';
+
+  const now = new Date();
+  const startOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  const startOfYesterday = new Date(startOfToday.getTime() - 86400000);
+  const startOfTarget = new Date(target.getFullYear(), target.getMonth(), target.getDate());
+
+  if (startOfTarget.getTime() >= startOfToday.getTime()) return 'Today';
+  if (startOfTarget.getTime() >= startOfYesterday.getTime()) return 'Yesterday';
+  return 'Earlier';
+}
 
 export default function NotificationsPage() {
   const [notifications, setNotifications] = useState([]);
@@ -21,7 +37,7 @@ export default function NotificationsPage() {
     setIsLoading(true);
     setErrorMessage('');
     try {
-      const result = await listNotifications({ unreadOnly, limit: 30 });
+      const result = await listNotifications({ unreadOnly, limit: 50 });
       setNotifications(result.notifications || []);
       setUnreadCount(result.unreadCount || 0);
     } catch (error) {
@@ -57,109 +73,102 @@ export default function NotificationsPage() {
     }
   }
 
+  const groupedNotifications = useMemo(() => {
+    const groups = { Today: [], Yesterday: [], Earlier: [] };
+    for (const notif of notifications) {
+      const label = getDateGroupLabel(notif.createdAt);
+      groups[label].push(notif);
+    }
+    return ['Today', 'Yesterday', 'Earlier']
+      .map((label) => ({ label, items: groups[label] }))
+      .filter((g) => g.items.length > 0);
+  }, [notifications]);
+
   return (
     <AppShell>
-      <div className="max-w-4xl mx-auto space-y-6">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-          <div>
-            <h1 className="text-2xl font-semibold tracking-tight text-ink">
-              Notification Center
-            </h1>
-            <p className="mt-1 text-sm text-ink-secondary">
-              {unreadCount} unread notifications across your assigned work.
-            </p>
-          </div>
-
-          <div className="flex items-center gap-2.5">
-            <button
-              type="button"
-              onClick={() => setUnreadOnly((prev) => !prev)}
-              className={`rounded-md border px-3 py-1.5 text-xs font-medium transition-colors ${
-                unreadOnly
-                  ? 'border-primary bg-primary-soft text-primary'
-                  : 'border-border bg-surface text-ink'
-              }`}
-            >
-              {unreadOnly ? 'Showing Unread' : 'Filter Unread'}
-            </button>
-
-            {unreadCount > 0 && (
-              <button
-                type="button"
-                onClick={handleMarkAllRead}
-                className="inline-flex items-center gap-1.5 rounded-md bg-primary px-3.5 py-1.5 text-xs font-medium text-white hover:bg-primary-hover"
+      <div className="max-w-5xl mx-auto space-y-5">
+        <PageHeader
+          title="Notification Center"
+          description={`${unreadCount} unread notifications across your assigned work.`}
+          actions={
+            <>
+              <Button
+                variant={unreadOnly ? 'primary' : 'secondary'}
+                size="sm"
+                onClick={() => setUnreadOnly((prev) => !prev)}
               >
-                <Check className="h-3.5 w-3.5" aria-hidden="true" />
-                <span>Mark all read</span>
-              </button>
-            )}
-          </div>
-        </div>
+                {unreadOnly ? 'Showing Unread' : 'Filter Unread'}
+              </Button>
+
+              {unreadCount > 0 && (
+                <Button size="sm" onClick={handleMarkAllRead}>
+                  <Check className="h-3.5 w-3.5" aria-hidden="true" />
+                  <span>Mark all read</span>
+                </Button>
+              )}
+            </>
+          }
+        />
 
         {isLoading ? (
-          <div className="bg-surface border border-border rounded-lg p-12 flex items-center justify-center shadow-card">
-            <div className="flex items-center gap-2 text-sm text-ink-secondary">
-              <Loader2 className="h-4 w-4 animate-spin text-primary" aria-hidden="true" />
-              <span>Loading notifications...</span>
-            </div>
-          </div>
+          <TableSkeleton rows={5} columns={3} />
         ) : errorMessage ? (
-          <div
-            role="alert"
-            className="bg-surface border border-red-200 rounded-lg p-5 text-sm text-red-700 flex items-center gap-2"
-          >
-            <AlertCircle className="h-4 w-4 shrink-0" aria-hidden="true" />
-            <span>{errorMessage}</span>
-          </div>
+          <ErrorState message={errorMessage} onRetry={loadNotifications} />
         ) : notifications.length === 0 ? (
-          <div className="bg-surface border border-border rounded-lg p-10 text-center shadow-card">
-            <Bell className="h-6 w-6 text-ink-secondary mx-auto" aria-hidden="true" />
-            <h2 className="mt-3 text-base font-semibold text-ink">All caught up</h2>
-            <p className="mt-1 text-sm text-ink-secondary">
-              {unreadOnly ? 'No unread notifications.' : 'No notifications received yet.'}
-            </p>
-          </div>
+          <EmptyState
+            icon={Bell}
+            title="All caught up"
+            description={
+              unreadOnly ? 'No unread notifications.' : 'No notifications received yet.'
+            }
+          />
         ) : (
-          <ul className="bg-surface border border-border rounded-lg divide-y divide-border shadow-card">
-            {notifications.map((notif) => (
-              <li
-                key={notif.id}
-                className={`p-4 flex items-start justify-between gap-4 ${
-                  notif.isRead ? 'bg-surface' : 'bg-primary-soft/35'
-                }`}
-              >
-                <div className="space-y-1">
-                  <div className="flex items-center gap-2">
-                    <span className="text-sm font-semibold text-ink">{notif.title}</span>
-                    {!notif.isRead && (
-                      <span className="rounded bg-accent/20 px-1.5 py-0.5 text-[10px] font-semibold text-amber-900">
-                        NEW
-                      </span>
-                    )}
-                  </div>
-                  <p className="text-sm text-ink-secondary">{notif.message}</p>
-                  <div className="text-xs text-ink-secondary flex items-center gap-3 pt-1">
-                    <span>{formatProjectDate(notif.createdAt)}</span>
-                    {notif.link && (
-                      <Link to={notif.link} className="text-primary font-medium hover:underline">
-                        Open resource
-                      </Link>
-                    )}
-                  </div>
-                </div>
+          <div className="space-y-5">
+            {groupedNotifications.map((group) => (
+              <section key={group.label} className="space-y-2">
+                <h2 className="text-xs font-semibold uppercase tracking-wider text-ink-secondary px-1">
+                  {group.label}
+                </h2>
+                <ul className="bg-surface border border-border rounded-lg divide-y divide-border shadow-card overflow-hidden">
+                  {group.items.map((notif) => (
+                    <li
+                      key={notif.id}
+                      className={`p-4 flex items-start justify-between gap-4 transition-colors ${
+                        notif.isRead ? 'bg-surface' : 'bg-primary-soft/35'
+                      }`}
+                    >
+                      <div className="space-y-1 min-w-0">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <span className="text-sm font-semibold text-ink">{notif.title}</span>
+                          {!notif.isRead && <Badge tone="warning">NEW</Badge>}
+                        </div>
+                        <p className="text-sm text-ink-secondary">{notif.message}</p>
+                        <div className="text-xs text-ink-secondary flex items-center gap-3 pt-1">
+                          <span>{formatProjectDate(notif.createdAt)}</span>
+                          {notif.link && (
+                            <Link to={notif.link} className="text-primary font-medium hover:underline">
+                              Open resource
+                            </Link>
+                          )}
+                        </div>
+                      </div>
 
-                {!notif.isRead && (
-                  <button
-                    type="button"
-                    onClick={() => handleMarkRead(notif.id)}
-                    className="rounded border border-border bg-surface px-2.5 py-1 text-xs font-medium text-ink hover:bg-canvas shrink-0"
-                  >
-                    Mark as read
-                  </button>
-                )}
-              </li>
+                      {!notif.isRead && (
+                        <Button
+                          variant="secondary"
+                          size="sm"
+                          onClick={() => handleMarkRead(notif.id)}
+                          className="shrink-0"
+                        >
+                          Mark as read
+                        </Button>
+                      )}
+                    </li>
+                  ))}
+                </ul>
+              </section>
             ))}
-          </ul>
+          </div>
         )}
       </div>
     </AppShell>

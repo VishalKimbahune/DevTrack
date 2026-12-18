@@ -1,13 +1,14 @@
 import { FolderKanban } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { ProjectStatusBadge } from '../projects/projectMeta';
+import { ProgressBar } from '../ui';
 
 export default function ProjectProgress({ projects = [] }) {
   return (
-    <section className="bg-surface border border-border rounded-lg p-6 shadow-card space-y-4">
+    <section className="bg-surface border border-border rounded-lg p-5 shadow-card space-y-4">
       <div className="flex items-center justify-between">
         <div>
-          <h2 className="text-base font-semibold text-ink">Project Progress</h2>
+          <h2 className="text-[15px] font-semibold text-ink">Project Progress</h2>
           <p className="text-xs text-ink-secondary mt-0.5">
             Completion rate based on completed vs. pending tasks
           </p>
@@ -18,48 +19,41 @@ export default function ProjectProgress({ projects = [] }) {
       </div>
 
       {projects.length === 0 ? (
-        <div className="border border-dashed border-border rounded-md p-6 text-center bg-canvas/50">
-          <FolderKanban className="h-5 w-5 text-ink-secondary mx-auto" aria-hidden="true" />
+        <div className="border border-dashed border-border rounded-md p-6 text-center bg-subtle/40">
+          <FolderKanban className="h-5 w-5 text-ink-muted mx-auto" aria-hidden="true" />
           <p className="mt-2 text-sm font-medium text-ink">No projects to track yet</p>
           <p className="mt-1 text-xs text-ink-secondary">
             Create a project to monitor completion progress here.
           </p>
         </div>
       ) : (
-        <ul className="space-y-4">
+        <ul className="space-y-4 max-h-[320px] overflow-y-auto pr-1">
           {projects.map((project) => (
-            <li key={project.id} className="space-y-2">
+            <li key={project.id} className="space-y-1.5">
               <div className="flex items-center justify-between gap-3">
                 <div className="min-w-0 flex items-center gap-2">
                   <Link
                     to={`/projects/${project.id}`}
-                    className="text-sm font-medium text-ink hover:text-primary truncate"
+                    className="text-[13.5px] font-medium text-ink hover:text-primary truncate"
                   >
                     {project.name}
                   </Link>
                   <ProjectStatusBadge status={project.status} />
                 </div>
 
-                <span className="text-xs font-medium text-ink tabular-nums shrink-0">
+                <span className="text-xs font-semibold text-ink tabular-nums shrink-0">
                   {project.progressPercentage}%
                 </span>
               </div>
 
-              <div
-                role="progressbar"
-                aria-label={`${project.name} progress`}
-                aria-valuenow={project.progressPercentage}
-                aria-valuemin={0}
-                aria-valuemax={100}
-                className="h-2 w-full rounded-full bg-sidebar overflow-hidden"
-              >
-                <div
-                  className="h-full rounded-full bg-primary transition-all"
-                  style={{ width: `${project.progressPercentage}%` }}
-                />
-              </div>
+              <ProgressBar
+                value={project.progressPercentage}
+                label={`${project.name} progress`}
+                tone={project.progressPercentage === 100 ? 'teal' : 'primary'}
+                size="sm"
+              />
 
-              <div className="flex items-center justify-between text-xs text-ink-secondary">
+              <div className="flex items-center justify-between text-[11.5px] text-ink-secondary">
                 <span>
                   {project.completedTasks} completed / {project.pendingTasks} pending
                 </span>

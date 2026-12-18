@@ -14,6 +14,7 @@ import {
 import { useParams } from 'react-router-dom';
 import AppShell from '../components/AppShell';
 import { formatProjectDate } from '../components/projects/projectMeta';
+import { Badge, DataTable, PageHeader } from '../components/ui';
 import useAuth from '../hooks/useAuth';
 import { getApiErrorMessage } from '../services/authService';
 import {
@@ -225,25 +226,22 @@ export default function DocumentsPage() {
 
   return (
     <AppShell>
-      <div className="max-w-7xl mx-auto space-y-6">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-          <div>
-            <h1 className="text-2xl font-semibold tracking-tight text-ink">Project Documents</h1>
-            <p className="mt-1 text-sm text-ink-secondary">
-              Secure, access-controlled repository for specs, designs, contracts, and task attachments.
-            </p>
-          </div>
-
-          <button
-            type="button"
-            disabled={projects.length === 0}
-            onClick={() => setIsUploadOpen(true)}
-            className="inline-flex items-center gap-2 rounded-md bg-primary px-4 py-2 text-sm font-medium text-white hover:bg-primary-hover disabled:opacity-60 self-start sm:self-auto"
-          >
-            <Plus className="h-4 w-4" aria-hidden="true" />
-            <span>Upload Document</span>
-          </button>
-        </div>
+      <div className="max-w-[1440px] mx-auto space-y-5">
+        <PageHeader
+          title="Project Documents"
+          description="Secure, access-controlled repository for specs, designs, contracts, and task attachments."
+          actions={
+            <button
+              type="button"
+              disabled={projects.length === 0}
+              onClick={() => setIsUploadOpen(true)}
+              className="inline-flex h-9 items-center gap-2 rounded-md bg-primary px-3.5 text-[13px] font-medium text-white hover:bg-primary-hover disabled:opacity-60"
+            >
+              <Plus className="h-4 w-4" aria-hidden="true" />
+              <span>Upload Document</span>
+            </button>
+          }
+        />
 
         {/* Filters */}
         <div className="bg-surface border border-border rounded-lg p-3.5 shadow-card flex flex-col md:flex-row gap-3">
@@ -294,121 +292,119 @@ export default function DocumentsPage() {
           </select>
         </div>
 
-        {isLoading ? (
-          <div className="bg-surface border border-border rounded-lg p-12 flex items-center justify-center shadow-card">
-            <Loader2 className="h-4 w-4 animate-spin text-primary mr-2" aria-hidden="true" />
-            <span className="text-sm text-ink-secondary">Loading documents...</span>
-          </div>
-        ) : errorMessage ? (
-          <div
-            role="alert"
-            className="bg-surface border border-red-200 rounded-lg p-6 flex items-center justify-between gap-4 text-sm text-red-700"
-          >
-            <div className="flex items-center gap-2">
-              <AlertCircle className="h-4 w-4 shrink-0" aria-hidden="true" />
-              <span>{errorMessage}</span>
-            </div>
-            <button
-              type="button"
-              onClick={loadDocuments}
-              className="rounded-md border border-border px-3 py-1.5 text-xs font-medium text-ink"
-            >
-              Retry
-            </button>
-          </div>
-        ) : documents.length === 0 ? (
-          <div className="bg-surface border border-border rounded-lg p-10 text-center shadow-card">
-            <FileText className="h-6 w-6 text-ink-secondary mx-auto" aria-hidden="true" />
-            <h2 className="mt-3 text-base font-semibold text-ink">No documents uploaded</h2>
-            <p className="mt-1 text-sm text-ink-secondary">
-              Upload project specs, designs, or task attachments to share securely with members.
-            </p>
-          </div>
-        ) : (
-          <div className="bg-surface border border-border rounded-lg shadow-card overflow-hidden">
-            <div className="overflow-x-auto">
-              <table className="w-full text-left border-collapse">
-                <thead>
-                  <tr className="border-b border-border bg-canvas/70 text-xs font-medium uppercase tracking-wider text-ink-secondary">
-                    <th className="px-4 py-3">Document</th>
-                    <th className="px-4 py-3">Category</th>
-                    <th className="px-4 py-3">Project / Links</th>
-                    <th className="px-4 py-3">Size</th>
-                    <th className="px-4 py-3">Uploaded By</th>
-                    <th className="px-4 py-3 text-right">Actions</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-border text-sm">
-                  {documents.map((doc) => {
-                    const uploaderId = doc.uploadedBy?.id || doc.uploadedBy?._id;
-                    const canDelete = isManager || (user?.id && user.id === uploaderId);
-                    const canPreview = PREVIEWABLE_MIMES.has(doc.mimeType);
+        <DataTable
+          ariaLabel="Project documents table"
+          isLoading={isLoading}
+          errorMessage={errorMessage}
+          onRetry={loadDocuments}
+          rows={documents}
+          emptyIcon={FileText}
+          emptyTitle="No documents uploaded"
+          emptyDescription="Upload project specs, designs, or task attachments to share securely with members."
+          columns={[
+            {
+              key: 'name',
+              label: 'Document',
+              sortable: true,
+              render: (doc) => (
+                <div>
+                  <span className="font-medium text-ink block">{doc.name}</span>
+                  <span className="text-xs text-ink-secondary">{doc.originalFilename}</span>
+                </div>
+              ),
+            },
+            {
+              key: 'category',
+              label: 'Category',
+              sortable: true,
+              render: (doc) => (
+                <Badge tone="neutral" className="capitalize">
+                  {doc.category}
+                </Badge>
+              ),
+            },
+            {
+              key: 'project',
+              label: 'Project / Links',
+              sortable: true,
+              sortValue: (doc) => doc.project?.name || '',
+              render: (doc) => (
+                <div className="text-xs text-ink-secondary">
+                  <span className="font-medium text-ink block">
+                    {doc.project?.name || 'Project'}
+                  </span>
+                  {doc.relatedTask?.title && <span>Task: {doc.relatedTask.title}</span>}
+                  {doc.relatedIssue?.title && <span>Issue: {doc.relatedIssue.title}</span>}
+                </div>
+              ),
+            },
+            {
+              key: 'size',
+              label: 'Size',
+              sortable: true,
+              render: (doc) => (
+                <span className="text-xs text-ink-secondary whitespace-nowrap">
+                  {formatFileSize(doc.size)}
+                </span>
+              ),
+            },
+            {
+              key: 'uploadedBy',
+              label: 'Uploaded By',
+              sortable: true,
+              sortValue: (doc) => doc.uploadedBy?.name || '',
+              render: (doc) => (
+                <div className="text-xs text-ink-secondary">
+                  <span className="text-ink block">{doc.uploadedBy?.name || 'Member'}</span>
+                  <span>{formatProjectDate(doc.createdAt)}</span>
+                </div>
+              ),
+            },
+            {
+              key: 'actions',
+              label: 'Actions',
+              align: 'right',
+              render: (doc) => {
+                const uploaderId = doc.uploadedBy?.id || doc.uploadedBy?._id;
+                const canDelete = isManager || (user?.id && user.id === uploaderId);
+                const canPreview = PREVIEWABLE_MIMES.has(doc.mimeType);
 
-                    return (
-                      <tr key={doc.id} className="hover:bg-canvas/50">
-                        <td className="px-4 py-3">
-                          <span className="font-medium text-ink block">{doc.name}</span>
-                          <span className="text-xs text-ink-secondary">{doc.originalFilename}</span>
-                        </td>
-                        <td className="px-4 py-3">
-                          <span className="rounded bg-sidebar border border-border px-2 py-0.5 text-xs capitalize text-ink">
-                            {doc.category}
-                          </span>
-                        </td>
-                        <td className="px-4 py-3 text-xs text-ink-secondary">
-                          <span className="font-medium text-ink block">
-                            {doc.project?.name || 'Project'}
-                          </span>
-                          {doc.relatedTask?.title && <span>Task: {doc.relatedTask.title}</span>}
-                          {doc.relatedIssue?.title && <span>Issue: {doc.relatedIssue.title}</span>}
-                        </td>
-                        <td className="px-4 py-3 text-xs text-ink-secondary whitespace-nowrap">
-                          {formatFileSize(doc.size)}
-                        </td>
-                        <td className="px-4 py-3 text-xs text-ink-secondary">
-                          <span className="text-ink block">{doc.uploadedBy?.name || 'Member'}</span>
-                          <span>{formatProjectDate(doc.createdAt)}</span>
-                        </td>
-                        <td className="px-4 py-3 text-right whitespace-nowrap">
-                          <div className="inline-flex items-center gap-2">
-                            {canPreview && (
-                              <button
-                                type="button"
-                                aria-label={`Preview ${doc.name}`}
-                                onClick={() => handlePreview(doc)}
-                                className="rounded p-1 text-ink-secondary hover:text-primary"
-                              >
-                                <Eye className="h-4 w-4" aria-hidden="true" />
-                              </button>
-                            )}
-                            <button
-                              type="button"
-                              aria-label={`Download ${doc.name}`}
-                              onClick={() => handleDownload(doc)}
-                              className="rounded p-1 text-ink-secondary hover:text-primary"
-                            >
-                              <Download className="h-4 w-4" aria-hidden="true" />
-                            </button>
-                            {canDelete && (
-                              <button
-                                type="button"
-                                aria-label={`Delete ${doc.name}`}
-                                onClick={() => handleDelete(doc.id)}
-                                className="rounded p-1 text-ink-secondary hover:text-red-600"
-                              >
-                                <Trash2 className="h-4 w-4" aria-hidden="true" />
-                              </button>
-                            )}
-                          </div>
-                        </td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
-            </div>
-          </div>
-        )}
+                return (
+                  <div className="inline-flex items-center gap-2">
+                    {canPreview && (
+                      <button
+                        type="button"
+                        aria-label={`Preview ${doc.name}`}
+                        onClick={() => handlePreview(doc)}
+                        className="rounded p-1 text-ink-secondary hover:text-primary"
+                      >
+                        <Eye className="h-4 w-4" aria-hidden="true" />
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      aria-label={`Download ${doc.name}`}
+                      onClick={() => handleDownload(doc)}
+                      className="rounded p-1 text-ink-secondary hover:text-primary"
+                    >
+                      <Download className="h-4 w-4" aria-hidden="true" />
+                    </button>
+                    {canDelete && (
+                      <button
+                        type="button"
+                        aria-label={`Delete ${doc.name}`}
+                        onClick={() => handleDelete(doc.id)}
+                        className="rounded p-1 text-ink-secondary hover:text-red-600 dark:hover:text-red-400"
+                      >
+                        <Trash2 className="h-4 w-4" aria-hidden="true" />
+                      </button>
+                    )}
+                  </div>
+                );
+              },
+            },
+          ]}
+        />
       </div>
 
       {/* Upload Modal */}

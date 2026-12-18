@@ -21,31 +21,35 @@ export const ISSUE_STATUS_OPTIONS = [
 ];
 
 const TYPE_META = {
-  bug: { label: 'Bug', icon: Bug, classes: 'bg-red-50 text-red-700 border-red-200' },
+  bug: {
+    label: 'Bug',
+    icon: Bug,
+    classes: 'bg-danger-soft text-danger border-danger/25',
+  },
   feature: {
     label: 'Feature',
     icon: Lightbulb,
-    classes: 'bg-primary-soft text-primary border-primary/20',
+    classes: 'bg-primary-soft text-primary border-primary/25',
   },
   improvement: {
     label: 'Improvement',
     icon: Wrench,
-    classes: 'bg-sidebar text-ink-secondary border-border',
+    classes: 'bg-subtle text-ink-secondary border-border',
   },
 };
 
 const SEVERITY_BADGE_MAP = {
-  low: 'bg-sidebar text-ink-secondary border-border',
-  medium: 'bg-primary-soft text-primary border-primary/20',
-  high: 'bg-amber-50 text-amber-800 border-amber-200',
-  critical: 'bg-red-50 text-red-700 border-red-200',
+  low: 'bg-subtle text-ink-secondary border-border',
+  medium: 'bg-primary-soft text-primary border-primary/25',
+  high: 'bg-warning-soft text-warning border-warning/25',
+  critical: 'bg-danger-soft text-danger border-danger/25',
 };
 
 const STATUS_BADGE_MAP = {
-  open: 'bg-amber-50 text-amber-800 border-amber-200',
-  'in-progress': 'bg-primary-soft text-primary border-primary/20',
-  resolved: 'bg-emerald-50 text-emerald-800 border-emerald-200',
-  closed: 'bg-sidebar text-ink-secondary border-border',
+  open: 'bg-warning-soft text-warning border-warning/25',
+  'in-progress': 'bg-primary-soft text-primary border-primary/25',
+  resolved: 'bg-teal-soft text-teal border-teal/25',
+  closed: 'bg-subtle text-ink-secondary border-border',
 };
 
 const LABEL_MAP = {

@@ -1,15 +1,15 @@
 const STATUS_BAR_META = [
-  { key: 'todo', label: 'To Do', colorClass: 'bg-ink-secondary/60' },
-  { key: 'in-progress', label: 'In Progress', colorClass: 'bg-accent' },
-  { key: 'in-review', label: 'In Review', colorClass: 'bg-primary/65' },
-  { key: 'done', label: 'Done', colorClass: 'bg-primary' },
+  { key: 'todo', label: 'To Do', colorClass: 'bg-ink-muted' },
+  { key: 'in-progress', label: 'In Progress', colorClass: 'bg-primary' },
+  { key: 'in-review', label: 'In Review', colorClass: 'bg-warning' },
+  { key: 'done', label: 'Done', colorClass: 'bg-teal' },
 ];
 
 const PRIORITY_BAR_META = [
-  { key: 'urgent', label: 'Urgent', colorClass: 'bg-red-600' },
-  { key: 'high', label: 'High', colorClass: 'bg-accent' },
+  { key: 'urgent', label: 'Urgent', colorClass: 'bg-danger' },
+  { key: 'high', label: 'High', colorClass: 'bg-warning' },
   { key: 'medium', label: 'Medium', colorClass: 'bg-primary' },
-  { key: 'low', label: 'Low', colorClass: 'bg-ink-secondary/60' },
+  { key: 'low', label: 'Low', colorClass: 'bg-ink-muted' },
 ];
 
 function BarBreakdown({ title, items, counts }) {
@@ -18,7 +18,7 @@ function BarBreakdown({ title, items, counts }) {
   return (
     <div className="space-y-3">
       <div className="flex items-center justify-between">
-        <h3 className="text-xs font-medium uppercase tracking-wider text-ink-secondary">
+        <h3 className="text-[11px] font-semibold uppercase tracking-wider text-ink-secondary">
           {title}
         </h3>
         <span className="text-xs text-ink-secondary tabular-nums">{total} total</span>
@@ -37,7 +37,7 @@ function BarBreakdown({ title, items, counts }) {
                   {count} ({widthPct}%)
                 </span>
               </div>
-              <div className="h-2 w-full rounded-full bg-sidebar overflow-hidden">
+              <div className="h-1.5 w-full rounded-full bg-subtle overflow-hidden">
                 <div
                   className={`h-full rounded-full ${item.colorClass}`}
                   style={{ width: `${widthPct}%` }}
@@ -55,10 +55,10 @@ export default function TaskDistribution({ tasksByStatus, tasksByPriority }) {
   return (
     <section
       aria-label="Task distribution chart"
-      className="bg-surface border border-border rounded-lg p-6 shadow-card space-y-6"
+      className="bg-surface border border-border rounded-lg p-5 shadow-card space-y-5 h-full"
     >
       <div>
-        <h2 className="text-base font-semibold text-ink">Task Distribution</h2>
+        <h2 className="text-[15px] font-semibold text-ink">Task Distribution</h2>
         <p className="text-xs text-ink-secondary mt-0.5">
           Breakdown across workflow stages and priority levels
         </p>

@@ -5,7 +5,12 @@ import {
   loginUser,
   registerUser,
 } from '../services/authService';
-import { clearStoredToken, getStoredToken, setStoredToken } from '../utils/authStorage';
+import {
+  TOKEN_KEY,
+  clearStoredToken,
+  getStoredToken,
+  setStoredToken,
+} from '../utils/authStorage';
 
 export const AuthContext = createContext(null);
 
@@ -57,11 +62,40 @@ export function AuthProvider({ children }) {
       }
     };
 
+    const handleStorageChange = async (event) => {
+      if (event.key !== null && event.key !== TOKEN_KEY) {
+        return;
+      }
+
+      const nextToken = event.newValue;
+      if (!nextToken) {
+        if (active) {
+          setToken(null);
+          setUser(null);
+        }
+        return;
+      }
+
+      try {
+        const currentUser = await fetchCurrentUser();
+        if (active) {
+          setToken(nextToken);
+          setUser(currentUser);
+        }
+      } catch {
+        if (active) {
+          clearSession();
+        }
+      }
+    };
+
     window.addEventListener('devtrack:unauthorized', handleUnauthorized);
+    window.addEventListener('storage', handleStorageChange);
 
     return () => {
       active = false;
       window.removeEventListener('devtrack:unauthorized', handleUnauthorized);
+      window.removeEventListener('storage', handleStorageChange);
     };
   }, [clearSession]);
 

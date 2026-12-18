@@ -3,15 +3,18 @@ import {
   AlertCircle,
   AlertTriangle,
   Calendar,
+  LayoutList,
   Loader2,
   Plus,
   Search,
   ShieldAlert,
+  Table2,
 } from 'lucide-react';
-import { Link, useParams } from 'react-router-dom';
+import { Link, useNavigate, useParams } from 'react-router-dom';
 import AppShell from '../components/AppShell';
 import RiskForm from '../components/risks/RiskForm';
 import { formatProjectDate } from '../components/projects/projectMeta';
+import { Badge, DataTable, PageHeader } from '../components/ui';
 import { getApiErrorMessage } from '../services/authService';
 import { listProjects } from '../services/projectService';
 import {
@@ -21,16 +24,18 @@ import {
 } from '../services/riskService';
 
 const SEVERITY_BADGE = {
-  low: 'bg-sidebar text-ink-secondary border-border',
-  medium: 'bg-amber-50 text-amber-800 border-amber-200',
-  high: 'bg-orange-50 text-orange-800 border-orange-200',
-  critical: 'bg-red-50 text-red-700 border-red-200',
+  low: 'bg-subtle text-ink-secondary border-border',
+  medium: 'bg-warning-soft text-warning border-warning/25',
+  high: 'bg-warning-soft text-warning border-warning/40',
+  critical: 'bg-danger-soft text-danger border-danger/25',
 };
 
 export default function RisksPage() {
   const { projectId } = useParams();
+  const navigate = useNavigate();
   const [projects, setProjects] = useState([]);
   const [risks, setRisks] = useState([]);
+  const [viewMode, setViewMode] = useState('list');
   const [filters, setFilters] = useState({
     type: '',
     severity: '',
@@ -82,27 +87,55 @@ export default function RisksPage() {
 
   return (
     <AppShell>
-      <div className="max-w-7xl mx-auto space-y-6">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-          <div>
-            <h1 className="text-2xl font-semibold tracking-tight text-ink">
-              Risks &amp; Blockers Register
-            </h1>
-            <p className="mt-1 text-sm text-ink-secondary">
-              Identify delivery blockers, assess server-scored severity, and track mitigation plans.
-            </p>
-          </div>
+      <div className="max-w-[1440px] mx-auto space-y-5">
+        <PageHeader
+          title="Risks & Blockers Register"
+          description="Identify delivery blockers, assess server-scored severity, and track mitigation plans."
+          actions={
+            <>
+              <div className="inline-flex rounded-md border border-border bg-surface p-0.5">
+                <button
+                  type="button"
+                  aria-label="List view"
+                  aria-pressed={viewMode === 'list'}
+                  onClick={() => setViewMode('list')}
+                  className={`rounded px-2.5 py-1 text-xs font-medium inline-flex items-center gap-1 transition-colors ${
+                    viewMode === 'list'
+                      ? 'bg-primary-soft text-primary'
+                      : 'text-ink-secondary hover:text-ink'
+                  }`}
+                >
+                  <LayoutList className="h-3.5 w-3.5" aria-hidden="true" />
+                  <span>List</span>
+                </button>
+                <button
+                  type="button"
+                  aria-label="Table view"
+                  aria-pressed={viewMode === 'table'}
+                  onClick={() => setViewMode('table')}
+                  className={`rounded px-2.5 py-1 text-xs font-medium inline-flex items-center gap-1 transition-colors ${
+                    viewMode === 'table'
+                      ? 'bg-primary-soft text-primary'
+                      : 'text-ink-secondary hover:text-ink'
+                  }`}
+                >
+                  <Table2 className="h-3.5 w-3.5" aria-hidden="true" />
+                  <span>Table</span>
+                </button>
+              </div>
 
-          <button
-            type="button"
-            disabled={projects.length === 0}
-            onClick={() => setIsCreateOpen(true)}
-            className="inline-flex items-center gap-2 rounded-md bg-primary px-4 py-2 text-sm font-medium text-white hover:bg-primary-hover disabled:opacity-60 self-start sm:self-auto"
-          >
-            <Plus className="h-4 w-4" aria-hidden="true" />
-            <span>Report Risk / Blocker</span>
-          </button>
-        </div>
+              <button
+                type="button"
+                disabled={projects.length === 0}
+                onClick={() => setIsCreateOpen(true)}
+                className="inline-flex h-9 items-center gap-2 rounded-md bg-primary px-3.5 text-[13px] font-medium text-white hover:bg-primary-hover disabled:opacity-60"
+              >
+                <Plus className="h-4 w-4" aria-hidden="true" />
+                <span>Report Risk / Blocker</span>
+              </button>
+            </>
+          }
+        />
 
         {/* Filters */}
         <div className="bg-surface border border-border rounded-lg p-3.5 shadow-card grid grid-cols-1 md:grid-cols-6 gap-2.5">
@@ -204,6 +237,82 @@ export default function RisksPage() {
               Report operational blockers or project risks early so owners can mitigate them.
             </p>
           </div>
+        ) : viewMode === 'table' ? (
+          <DataTable
+            ariaLabel="Risks and blockers table"
+            rows={risks}
+            onRowClick={(r) => navigate(`/risks/${r.id}`)}
+            emptyIcon={ShieldAlert}
+            emptyTitle="No risks or blockers logged"
+            emptyDescription="Report operational blockers or project risks early so owners can mitigate them."
+            columns={[
+              {
+                key: 'title',
+                label: 'Title',
+                sortable: true,
+                render: (item) => <span className="font-medium text-ink">{item.title}</span>,
+              },
+              {
+                key: 'type',
+                label: 'Type',
+                sortable: true,
+                render: (item) => (
+                  <Badge tone="neutral" className="capitalize">
+                    {item.type}
+                  </Badge>
+                ),
+              },
+              {
+                key: 'severity',
+                label: 'Severity',
+                sortable: true,
+                render: (item) => (
+                  <Badge
+                    tone={
+                      item.severity === 'critical'
+                        ? 'danger'
+                        : item.severity === 'high' || item.severity === 'medium'
+                          ? 'warning'
+                          : 'neutral'
+                    }
+                    className="capitalize"
+                  >
+                    {item.severity}
+                  </Badge>
+                ),
+              },
+              {
+                key: 'status',
+                label: 'Status',
+                sortable: true,
+                render: (item) => (
+                  <span className="text-xs capitalize text-ink-secondary">{item.status}</span>
+                ),
+              },
+              {
+                key: 'project',
+                label: 'Project',
+                sortable: true,
+                sortValue: (item) => item.project?.name || '',
+                render: (item) => (
+                  <span className="text-xs text-ink-secondary">
+                    {item.project?.name || 'Project'}
+                  </span>
+                ),
+              },
+              {
+                key: 'owner',
+                label: 'Owner',
+                sortable: true,
+                sortValue: (item) => item.owner?.name || '',
+                render: (item) => (
+                  <span className="text-xs text-ink-secondary">
+                    {item.owner?.name || 'Unassigned'}
+                  </span>
+                ),
+              },
+            ]}
+          />
         ) : (
           <div className="space-y-3">
             {risks.map((item) => (
