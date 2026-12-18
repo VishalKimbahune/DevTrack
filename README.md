@@ -249,14 +249,38 @@ npm run build          # Builds frontend into client/dist
 
 ## Screenshots
 
-*No committed screenshots are stored in the repository yet. To add them under `docs/screenshots/`, capture:*
-1. `login-desktop.png` & `register-desktop.png` (1440×900)
-2. `login-mobile.png` (390×844)
-3. `manager-dashboard-light.png` & `manager-dashboard-dark.png`
-4. `employee-dashboard.png`
-5. `project-workspace-tabs.png`
-6. `kanban-board.png`
-7. `employee-directory.png`
+### 1. Sign In (Authentication)
+![DevTrack Login Page](docs/screenshots/01-login-page.jpg)
+
+### 2. Authenticated Workspace Overview
+![DevTrack Authenticated Workspace Overview](docs/screenshots/02-authenticated-overview.png)
+
+### 3. Manager Dashboard — KPIs, Task Distribution & Workload
+![DevTrack Manager Dashboard Overview](docs/screenshots/03-manager-dashboard-top.png)
+
+### 4. Manager Dashboard — Progress, Issue Severity & Recent Activity
+![DevTrack Manager Dashboard Progress and Activity](docs/screenshots/04-manager-dashboard-bottom.png)
+
+### 5. Projects Directory
+![DevTrack Projects Directory](docs/screenshots/05-projects.png)
+
+### 6. Kanban Task Board
+![DevTrack Kanban Task Board](docs/screenshots/06-task-board.png)
+
+### 7. Issue Tracker
+![DevTrack Issue Tracker](docs/screenshots/07-issue-tracker.png)
+
+### 8. Employee Directory
+![DevTrack Employee Directory](docs/screenshots/08-employee-directory.png)
+
+### 9. Timesheets & Live Timer (Employee View)
+![DevTrack Timesheets and Live Timer](docs/screenshots/09-timesheets.png)
+
+### 10. Project Milestones
+![DevTrack Project Milestones](docs/screenshots/10-milestones.png)
+
+### 11. Project Documents & Upload Modal
+![DevTrack Project Documents Upload Modal](docs/screenshots/11-documents-upload.png)
 
 ---
 
